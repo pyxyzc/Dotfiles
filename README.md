@@ -1,16 +1,18 @@
 # dotfiles
 
-面向 Linux 的个人配置集合，每个子目录独立安装、互不耦合。Vim 配置不使用插件
-管理器，tmux 通过 TPM 管理插件。
+以 Linux 为主的个人配置集合，每个子目录独立安装。Windows 下可以从 PowerShell 直接启动 Vim 和 tmux。
+Vim 配置自带 LSP 客户端，tmux 通过 TPM 管理插件。
 
 | 目录 | 内容 | 安装入口 |
 | --- | --- | --- |
-| `vim/` | 离线极简 Vim 8/9 配置（Python、C/C++），随配置保存主题与固定版本 LSP 客户端 | `bash vim/vim-install.sh` |
-| `tmux/` | tmux 配置、TokyoNight 状态栏与 TPM 插件 | `bash tmux/tmux-install.sh` |
+| `vim/` | 离线极简 Vim 8/9 配置（Python、C/C++），随配置保存主题与固定版本 LSP 客户端 | Linux：`bash vim/vim-install.sh`；Windows：[`vim-install.ps1`](vim/vim-install.ps1) |
+| `tmux/` | tmux 配置、TokyoNight 状态栏与 TPM 插件 | Linux：`bash tmux/tmux-install.sh`；Windows：[`tmux-install.ps1`](tmux/tmux-install.ps1) |
 | `lazygit/` | 固定版本的 LazyGit 二进制 | `bash lazygit/lazygit-install.sh` |
 | `network/` | 代理、镜像与常用 shell 别名配置 | `bash network/proxy.sh` |
 
 ## 安装
+
+### Linux
 
 以目标用户身份运行对应脚本，不要用 `sudo` 执行整个脚本（只有系统软件安装会按需
 调用 `sudo`）。这三个安装脚本都支持 `--help`；`vim-install.sh` 与 `tmux-install.sh`
@@ -22,8 +24,57 @@ bash tmux/tmux-install.sh
 bash lazygit/lazygit-install.sh
 ```
 
-Vim 配置的完整说明、快捷键、LSP 与搜索行为见 [vim/README.md](vim/README.md)。
-安装脚本会先备份再替换，内容或版本一致时跳过，可重复运行。
+### Windows
+
+在仓库根目录用 PowerShell 5.1 或更高版本运行需要的脚本。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\vim\vim-install.ps1
+.\tmux\tmux-install.ps1
+```
+
+两个脚本都可追加 `-ConfigOnly` 离线复制配置。Vim 配置的完整说明、快捷键、LSP 与搜索行为见
+[vim/README.md](vim/README.md)。
+
+#### 在 PowerShell 中使用 tmux
+
+安装后在当前窗口输入 `tmux` 即可。新窗格优先使用 PowerShell 7，缺少时使用
+Windows PowerShell 5.1。Git for Windows 在后台提供运行库和插件所需的 Bash。
+
+```powershell
+tmux new -s dev        # 新建会话，按 Ctrl+a 再按 d 暂时离开
+tmux ls               # 查看会话
+tmux attach -t dev    # 回到原会话
+```
+
+若执行策略阻止直接运行脚本，可用以下命令安装，然后重新打开终端。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tmux\tmux-install.ps1
+```
+
+安装需要 x64 版 [Git for Windows](https://gitforwindows.org/)（`git.exe` 在 PATH 中）
+和支持 zstd 的 Windows `tar.exe`。脚本优先使用已有的 tmux，缺少时从 MSYS2 下载
+[tmux](https://packages.msys2.org/packages/tmux) 和 [libevent](https://packages.msys2.org/packages/libevent)，
+校验 SHA-256 后放到 `~/bin`。脚本还会从 MSYS2 的 [util-linux](https://packages.msys2.org/packages/util-linux)
+包提取 `script.exe` 到 `~/.tmux`，为交互会话提供伪终端，避免粘贴时出现重复字符。
+会话日志指向 `/dev/null`，不保存到磁盘。
+
+脚本将缺少的 TPM 和插件下载到 `~/.tmux/plugins`，
+保留已有插件，并将仓库的 `tmux/.tmux.conf` 同步到 `~/.tmux.conf`（UTF-8、LF）。
+这里的 `~` 是 Git Bash 用户目录，默认取 `HOME` 或 `USERPROFILE`。
+如果该路径含空格或方括号，TPM 可能无法加载主题等插件。
+
+默认安装只将启动器 `~\.tmux\bin\tmux.cmd` 所在目录加入当前进程和用户 PATH。
+指定 `-TargetDir` 时不改 PATH，完整试装后可以直接运行目标目录下的 `.tmux\bin\tmux.cmd`。
+从 Git Bash 启动 tmux 仍使用 Bash。两个入口共享同一个 tmux 服务，默认窗格类型由首次启动服务的入口决定。
+
+更新仓库后重跑脚本即可同步，原配置有变化时会备份为 `.tmux.conf.bak.*`。
+在已有会话中按 `Ctrl+a` 再按 `r` 重载配置。只想试装配置时可运行
+
+```powershell
+.\tmux\tmux-install.ps1 -ConfigOnly -TargetDir "$env:TEMP\tmux-demo"
+```
 
 ## 网络安全
 
@@ -39,10 +90,13 @@ git `http.sslVerify false`）。这会使 HTTPS 连接不再验证服务器身�
 
 ```bash
 python3 vim/tests/test_vim.py          # Vim 配置、LSP 与 vim-install
-python3 vim/tests/test_installers.py   # tmux、lazygit 安装脚本（模拟命令）
+python3 tests/run.py --suite tmux      # Linux 下测试 tmux 安装脚本
+python3 tests/run.py --suite lazygit   # Linux 下测试 lazygit 安装脚本
 python3 vim/tests/test_vim_style.py    # Vimscript 代码风格
 python3 vim/tests/test_lsp.py          # 仅 LSP（已包含在 test_vim.py 中）
 ```
+
+Windows 下可用 `python -m unittest discover -s tmux/tests -p test_install_ps1.py` 测试 PowerShell 脚本。
 
 ## 许可证
 

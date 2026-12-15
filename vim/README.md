@@ -55,6 +55,27 @@ python3 ~/Dotfiles/vim/tests/test_vim_style.py
 
 ## 安装
 
+### Windows（原生 Vim）
+
+在 PowerShell 中进入仓库的 `vim` 目录，然后运行：
+
+```powershell
+# 使用 PATH 上已有的 Vim 8/9，缺失或功能不足时通过 WinGet 安装。
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\vim-install.ps1
+
+# 离线复制配置到当前用户目录。试装时可追加 -TargetDir "$env:TEMP\vim-demo"。
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\vim-install.ps1 -ConfigOnly
+```
+
+安装入口为 `_vimrc`，模块、主题和内置 vim-lsp 放在同一用户目录下的 `.vim\`。
+已有的同名受管配置会更新，个人参数 `.vim\settings.vim` 和键位
+`.vim\mappings.vim` 会保留。在默认目录安装后，运行 `vim` 即可。
+使用 `-TargetDir` 试装后，可用 `vim -u "$env:TEMP\vim-demo\_vimrc"` 加载试装配置。
+
+项目搜索仍依赖 Bash 和下文列出的 Unix 工具。使用 WSL 中的 Vim 时，请按 Linux 方式安装。
+
+### Linux / WSL
+
 将整个 `vim/` 目录复制到目标机器，然后以目标用户身份运行：
 
 ```bash
