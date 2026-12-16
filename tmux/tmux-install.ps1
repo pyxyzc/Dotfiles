@@ -3,7 +3,7 @@
 Installs tmux for PowerShell and Git Bash and syncs the adjacent .tmux.conf.
 .DESCRIPTION
 Uses 64-bit Git for Windows. Downloads missing tmux binaries from MSYS2
-and missing plugins from GitHub. Adds the tmux.cmd launcher to the user PATH.
+and missing plugins from GitHub. Adds the tmux.ps1 launcher to the user PATH.
 .PARAMETER ConfigOnly
 Copy only the configuration, without checking dependencies or using the network.
 .PARAMETER TargetDir
@@ -216,29 +216,35 @@ if (-not $ConfigOnly) {
     $bin = Join-Path $target 'bin'
     $plugins = Join-Path $target '.tmux\plugins'
     $launcherDir = Join-Path $target '.tmux\bin'
-    $launcher = Join-Path $launcherDir 'tmux.cmd'
-    $helper = Join-Path $launcherDir 'tmux-launch.sh'
+    $launcher = Join-Path $launcherDir 'tmux.ps1'
     $pty = Join-Path $target '.tmux\script.exe'
-    $batch = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'tmux.cmd')) -replace '\r?\n', "`r`n"
-    $shell = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'tmux-launch.sh')).Replace("`r`n", "`n")
+    $launcherContent = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'tmux.ps1'))
     Assert-RegularPath $bin
     Assert-RegularPath (Join-Path $target '.tmux')
     Assert-RegularPath $plugins
     Assert-RegularPath $launcherDir
     Assert-RegularPath $launcher $false
-    Assert-RegularPath $helper $false
     Assert-RegularPath $pty $false
     if ($target -match '[\s\[\]]') {
         Write-Warning 'TPM may fail to load plugins if the Git Bash home path contains spaces or brackets.'
     }
     Install-Tmux $bin $pty
     Install-Plugins $plugins $config
-    Sync-TmuxFile $helper $shell
-    Sync-TmuxFile $launcher $batch
+    Sync-TmuxFile $launcher $launcherContent
 }
 
 Sync-TmuxFile $destination $config
 if (-not $ConfigOnly) {
+    # Retire the old entry points only after the new installation is complete.
+    foreach ($name in 'tmux.cmd', 'tmux-launch.sh') {
+        $old = Join-Path $launcherDir $name
+        if ([IO.File]::Exists($old)) {
+            Assert-RegularPath $old $false
+            $backup = "$old.bak.$([guid]::NewGuid().ToString('N'))"
+            [IO.File]::Move($old, $backup)
+            Write-Host "Backup: $backup"
+        }
+    }
     if ($PSBoundParameters.ContainsKey('TargetDir')) {
         Write-Host "PowerShell launcher: $launcher"
     } else {

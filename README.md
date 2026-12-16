@@ -38,8 +38,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\vim\vim-install.
 
 #### 在 PowerShell 中使用 tmux
 
-安装后在当前窗口输入 `tmux` 即可。新窗格优先使用 PowerShell 7，缺少时使用
-Windows PowerShell 5.1。Git for Windows 在后台提供运行库和插件所需的 Bash。
+安装后在 PowerShell 中直接输入 `tmux` 即可。PowerShell 调用 `tmux.ps1`，无需启动
+`cmd.exe`。新窗格优先使用 PowerShell 7，缺少时使用 Windows PowerShell 5.1。
+Git for Windows 在后台提供运行库和插件所需的 Bash。
 
 ```powershell
 tmux new -s dev        # 新建会话，按 Ctrl+a 再按 d 暂时离开
@@ -47,10 +48,15 @@ tmux ls               # 查看会话
 tmux attach -t dev    # 回到原会话
 ```
 
-若执行策略阻止直接运行脚本，可用以下命令安装，然后重新打开终端。
+PowerShell 启动器会自动加上 `-u`，避免 tmux 将中文和状态栏图标显示为下划线。
+更新启动器后，按 `Ctrl+a` 再按 `d` 离开旧会话，用 `tmux attach` 重新连接即可。
+要显示 TokyoNight 图标，请在终端中选用 Nerd Font 字体。
+
+如果执行策略限制本地脚本，可在当前 PowerShell 窗口临时允许本地脚本，然后安装和使用 tmux。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tmux\tmux-install.ps1
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\tmux\tmux-install.ps1
 ```
 
 安装需要 x64 版 [Git for Windows](https://gitforwindows.org/)（`git.exe` 在 PATH 中）
@@ -65,8 +71,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tmux\tmux-instal
 这里的 `~` 是 Git Bash 用户目录，默认取 `HOME` 或 `USERPROFILE`。
 如果该路径含空格或方括号，TPM 可能无法加载主题等插件。
 
-默认安装只将启动器 `~\.tmux\bin\tmux.cmd` 所在目录加入当前进程和用户 PATH。
-指定 `-TargetDir` 时不改 PATH，完整试装后可以直接运行目标目录下的 `.tmux\bin\tmux.cmd`。
+默认安装只将启动器 `~\.tmux\bin\tmux.ps1` 所在目录加入当前进程和用户 PATH。
+完整安装会把旧版的 `tmux.cmd` 和 `tmux-launch.sh` 改名备份，`-ConfigOnly` 仅同步配置。
+指定 `-TargetDir` 时不改 PATH，完整试装后可以直接运行目标目录下的 `.tmux\bin\tmux.ps1`。
 从 Git Bash 启动 tmux 仍使用 Bash。两个入口共享同一个 tmux 服务，默认窗格类型由首次启动服务的入口决定。
 
 更新仓库后重跑脚本即可同步，原配置有变化时会备份为 `.tmux.conf.bak.*`。

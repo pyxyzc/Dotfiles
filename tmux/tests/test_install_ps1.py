@@ -24,9 +24,7 @@ class TmuxPowerShellTests(InstallerCase):
         self.config = self.target / ".tmux.conf"
         self.script = self.bin / "tmux-install.ps1"
         shutil.copyfile(ROOT / "tmux" / self.script.name, self.script)
-        shutil.copyfile(ROOT / "tmux" / "tmux.cmd", self.bin / "tmux.cmd")
-        helper = (ROOT / "tmux" / "tmux-launch.sh").read_text(encoding="utf-8")
-        (self.bin / "tmux-launch.sh").write_bytes(helper.encode())
+        shutil.copyfile(ROOT / "tmux" / "tmux.ps1", self.bin / "tmux.ps1")
         self.expected = (ROOT / "tmux" / ".tmux.conf").read_text(encoding="utf-8").encode()
         (self.bin / ".tmux.conf").write_bytes(self.expected.replace(b"\n", b"\r\n"))
 
@@ -49,32 +47,59 @@ class TmuxPowerShellTests(InstallerCase):
         self.assertEqual(self.config.read_bytes(), self.expected)
 
     @unittest.skipUnless(shutil.which("git.exe"), "Requires Git for Windows")
-    def test_launcher_forwards_arguments_and_exit_code_without_leaking_environment(self):
-        # Stand in for tmux.exe with a program that can print its child environment.
+    def test_full_install_retires_old_launchers_once(self):
         launcher = self.target / ".tmux" / "bin"
         launcher.mkdir(parents=True)
-        shutil.copyfile(self.bin / "tmux.cmd", launcher / "tmux.cmd")
-        shutil.copyfile(self.bin / "tmux-launch.sh", launcher / "tmux-launch.sh")
+        for name in ("tmux.cmd", "tmux-launch.sh"):
+            (launcher / name).write_bytes(b"old launcher")
+        # Satisfy the offline installer's version check and skip all downloads.
+        git_exec = subprocess.check_output(["git.exe", "--exec-path"], text=True).strip()
         (self.target / "bin").mkdir()
-        shutil.copyfile(os.environ["COMSPEC"], self.target / "bin" / "tmux.exe")
+        shutil.copyfile(Path(git_exec).parents[2] / "usr/bin/grep.exe",
+                        self.target / "bin/tmux.exe")
+        (self.target / ".tmux/script.exe").touch()
+        (self.bin / ".tmux.conf").write_bytes(b"set -g mouse on\n")
+        for _ in range(2):
+            self.run_powershell("-File", self.script, "-TargetDir", self.target)
+        self.assertEqual((launcher / "tmux.ps1").read_bytes(), (self.bin / "tmux.ps1").read_bytes())
+        for name in ("tmux.cmd", "tmux-launch.sh"):
+            self.assertFalse((launcher / name).exists())
+            backups = list(launcher.glob(name + ".bak.*"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), b"old launcher")
+
+    @unittest.skipUnless(shutil.which("git.exe"), "Requires Git for Windows")
+    def test_launcher_forwards_arguments_and_exit_code_without_leaking_environment(self):
+        launcher = self.target / ".tmux" / "bin"
+        launcher.mkdir(parents=True)
+        shutil.copyfile(self.bin / "tmux.ps1", launcher / "tmux.ps1")
+        (self.target / "bin").mkdir()
+        # Capture the exact arguments received by tmux, even without a UTF-8 locale.
+        (self.target / "bin" / "tmux.exe").write_bytes(
+            b'#!/usr/bin/bash\nprintf "%s\\n" "$DOTFILES_TMUX_POWERSHELL" "$TERM" "$@"\nexit 27\n'
+        )
         self.env["PATH"] = str(launcher) + os.pathsep + self.env["PATH"]
-        # The substitute is a native Windows program and needs literal /d /c flags.
-        self.env["MSYS2_ARG_CONV_EXCL"] = "*"
+        for name in ("LC_ALL", "LC_CTYPE", "LANG", "DOTFILES_TMUX_POWERSHELL"):
+            self.env.pop(name, None)
         self.env["TERM"] = "dumb"
         result = self.run_powershell("-Command", r"""
-            $originalPath = $env:PATH
-            tmux /d /c set DOTFILES_TMUX_POWERSHELL
-            tmux /d /c set TERM
-            tmux /d /c echo "two words"
-            tmux /d /c exit 27
-            if ($LASTEXITCODE -ne 27 -or $env:TERM -ne 'dumb' -or $env:PATH -ne $originalPath) {
+            if ((Get-Command tmux).CommandType -ne 'ExternalScript') { throw 'Wrong launcher' }
+            $originalPath, $originalHome = $env:PATH, $env:HOME
+            tmux attach -t "two words" '#{session_name}' "it's" 'say "hi"' '' '$(echo oops)'
+            if ($LASTEXITCODE -ne 27 -or $env:TERM -ne 'dumb' -or $env:PATH -ne $originalPath -or
+                $env:HOME -ne $originalHome -or (Test-Path Env:DOTFILES_TMUX_POWERSHELL)) {
                 throw 'Unexpected exit code or environment change'
             }
             exit 0
         """)
-        self.assertIn(b"DOTFILES_TMUX_POWERSHELL=1", result.stdout)
-        self.assertIn(b"TERM=xterm-256color", result.stdout)
-        self.assertIn(b"two words", result.stdout)
+        self.assertEqual(result.stdout.splitlines(), [
+            b"1", b"xterm-256color", b"-u", b"attach", b"-t", b"two words",
+            b"#{session_name}", b"it's", b'say "hi"', b"", b"$(echo oops)",
+        ])
+        # Check the raw bytes so the console's output code page cannot mask data loss.
+        (self.target / "bin" / "tmux.exe").write_bytes(b"#!/usr/bin/bash\nod -An -tx1\n")
+        piped = self.run_powershell("-Command", "'中文' | tmux load-buffer -")
+        self.assertEqual(bytes.fromhex(piped.stdout.decode()).rstrip(b"\r\n"), "中文".encode())
 
     def test_changed_config_backed_up_once_and_unchanged_config_untouched(self):
         self.target.mkdir()
