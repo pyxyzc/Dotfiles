@@ -99,7 +99,7 @@
         if (task) {
           children[0].content = children[0].content.slice(task[0].length);
           const checkbox = new state.Token('html_inline', '', 0);
-          checkbox.content = `<input type="checkbox" disabled aria-label="任务" ${task[1] !== ' ' ? 'checked' : ''}>`;
+          checkbox.content = `<input type="checkbox" disabled aria-label="Task" ${task[1] !== ' ' ? 'checked' : ''}>`;
           children.unshift(checkbox);
           state.tokens[index - 2].attrJoin('class', 'task-list-item');
         }
@@ -140,11 +140,11 @@
     let source = state.text;
     let metadata = '';
     if (front) {
-      metadata = `<details class="frontmatter"><summary>文档属性</summary><pre>${escape(front[1])}</pre></details>`;
+      metadata = `<details class="frontmatter"><summary>Document properties</summary><pre>${escape(front[1])}</pre></details>`;
       // Preserve source line numbers after removing front matter from the rendered body.
       source = '\n'.repeat(front[0].split('\n').length - 1) + source.slice(front[0].length);
     }
-    article.innerHTML = metadata + (md.render(source) || '<div class="empty-state">开始写作<small> · 文档为空</small></div>');
+    article.innerHTML = metadata + (md.render(source) || '<div class="empty-state">This document is empty.</div>');
     document.getElementById('filename').textContent = state.name;
     document.title = state.name + ' · TokyoNight';
     article.querySelectorAll('table').forEach(table => {
@@ -157,13 +157,13 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'copy-code';
-      button.textContent = '复制';
+      button.textContent = 'Copy';
       button.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(pre.querySelector('code').textContent);
-          button.textContent = '已复制';
-        } catch { button.textContent = '复制失败'; }
-        setTimeout(() => { button.textContent = '复制'; }, 1800);
+          button.textContent = 'Copied';
+        } catch { button.textContent = 'Copy failed'; }
+        setTimeout(() => { button.textContent = 'Copy'; }, 1800);
       });
       pre.prepend(button);
     });
@@ -174,7 +174,7 @@
       } else if (!link.getAttribute('href')?.startsWith('#')) {
         link.addEventListener('click', event => {
           event.preventDefault();
-          document.getElementById('connection').lastChild.textContent = '在 Vim 中用 Space m l 打开本地链接';
+          document.getElementById('connection').lastChild.textContent = 'Open local links in Vim with Space m l';
         });
       }
     });
@@ -191,7 +191,8 @@
     document.getElementById('heading-count').textContent = String(headings.length);
     const chars = [...state.text.replace(/\s/g, '')].length;
     const lines = state.text.split('\n').length;
-    document.getElementById('statistics').textContent = `${chars.toLocaleString()} 字符 · ${lines.toLocaleString()} 行`;
+    const count = (n, unit) => `${n.toLocaleString('en')} ${unit}${n === 1 ? '' : 's'}`;
+    document.getElementById('statistics').textContent = `${count(chars, 'character')} · ${count(lines, 'line')}`;
     sourceNodes = [...article.querySelectorAll('[data-line]')]
       .sort((a, b) => Number(a.dataset.line) - Number(b.dataset.line));
     updateOutline();
@@ -227,7 +228,7 @@
       if (response.status === 204) return;
       const state = await response.json();
       connection.classList.remove('offline');
-      connection.lastChild.textContent = '实时预览';
+      connection.lastChild.textContent = 'Live preview';
       if (state.revision !== revision) {
         const changed = state.document !== documentRevision;
         if (changed) render(state);
@@ -238,13 +239,13 @@
       }
     } catch {
       connection.classList.add('offline');
-      connection.lastChild.textContent = '预览已停止';
+      connection.lastChild.textContent = 'Preview stopped';
     } finally { setTimeout(poll, document.hidden ? 1500 : 250); }
   }
   followButton.addEventListener('click', () => {
     follow = !follow;
     followButton.setAttribute('aria-pressed', String(follow));
-    followButton.textContent = follow ? '跟随编辑' : '自由阅读';
+    followButton.textContent = follow ? 'Follow edits' : 'Free scroll';
     if (follow) scrollToSource(lastLine);
   });
   document.getElementById('outline-toggle').addEventListener('click', event => {

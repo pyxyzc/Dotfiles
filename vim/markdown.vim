@@ -519,14 +519,14 @@ function! s:Insert(arguments) abort
   let args = split(a:arguments)
   let kind = get(args, 0, '')
   let templates = {'code': ['```' . get(args, 1, ''), '', '```'],
-        \ 'link': ['[文字](地址)'], 'image': ['![描述](imgs/image.png)'],
+        \ 'link': ['[Link text](url)'], 'image': ['![Alt text](imgs/image.png)'],
         \ 'math': ['$$', '', '$$'], 'note': ['> [!NOTE]', '> '],
         \ 'task': ['- [ ] '], 'mermaid': ['```mermaid', '', '```'],
         \ 'plantuml': ['```plantuml', '@startuml', '', '@enduml', '```']}
   if kind ==# 'table'
     let columns = min([20, max([1, str2nr(get(args, 1, '3'))])])
     let rows = min([50, max([1, str2nr(get(args, 2, '3'))])])
-    let templates.table = ['| ' . join(repeat(['标题'], columns), ' |' . ' ') . ' |',
+    let templates.table = ['| ' . join(repeat(['Header'], columns), ' |' . ' ') . ' |',
           \ '| ' . join(repeat(['---'], columns), ' |' . ' ') . ' |']
           \ + repeat(['| ' . join(repeat([''], columns), ' |' . ' ') . ' |'], rows)
   endif
