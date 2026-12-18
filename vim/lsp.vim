@@ -1,3 +1,45 @@
+" 只注册本机可执行的服务，匹配到普通文件和项目根目录后才启动。
+let s:profiles = {
+      \ 'pyright': {
+      \   'cmd': ['pyright-langserver', '--stdio'], 'filetypes': ['python'],
+      \   'markers': ['pyrightconfig.json', 'pyproject.toml', 'setup.py', 'setup.cfg', '.git'],
+      \ },
+      \ 'clangd': {
+      \   'cmd': ['clangd', '--background-index'], 'filetypes': ['c', 'cpp', 'cuda'],
+      \   'markers': ['.clangd', 'compile_commands.json', 'CMakeLists.txt', 'Makefile', '.git'],
+      \ },
+      \ 'rust-analyzer': {
+      \   'cmd': ['rust-analyzer'], 'filetypes': ['rust'],
+      \   'markers': ['Cargo.toml', 'rust-project.json', '.git'],
+      \ },
+      \ 'marksman': {
+      \   'cmd': ['marksman', 'server'], 'filetypes': ['markdown'],
+      \   'markers': ['.marksman.toml', '.git'],
+      \ },
+      \ 'taplo': {
+      \   'cmd': ['taplo', 'lsp', 'stdio'], 'filetypes': ['toml'],
+      \   'markers': ['taplo.toml', '.taplo.toml', 'Cargo.toml', 'pyproject.toml', '.git'],
+      \ },
+      \ }
+
+function! s:ServerCommand(kind) abort
+  let key = 'vimrc_lite_lsp_' . substitute(a:kind, '-', '_', 'g') . '_cmd'
+  if has_key(g:, key)
+    return deepcopy(g:[key])
+  endif
+  " Windows 的 job_start 不通过 shell，直接启动 npm 包的 Node 入口。
+  if a:kind ==# 'pyright' && has('win32')
+    let shim = exepath('pyright-langserver')
+    if shim =~? '\.cmd$' && executable('node')
+      let script = fnamemodify(shim, ':h') . '/node_modules/pyright/langserver.index.js'
+      if filereadable(script)
+        return ['node', script, '--stdio']
+      endif
+    endif
+  endif
+  return copy(s:profiles[a:kind].cmd)
+endfunction
+
 " 重载函数与界面设置，保留实例、文档及正在运行的进程。
 let s:reloading = exists('s:initialized')
 if !s:reloading
@@ -15,25 +57,15 @@ if !s:reloading
   let s:request_epochs = {}
   let s:document = {}
   let s:plugin = fnamemodify(resolve(expand('<sfile>:p')), ':h') . '/vendor/vim-lsp'
-  let s:servers = {
-        \ 'pyright': {
-        \   'cmd': deepcopy(get(g:, 'vimrc_lite_lsp_pyright_cmd',
-        \         ['pyright-langserver', '--stdio'])),
-        \   'filetypes': ['python'],
-        \   'markers': ['pyrightconfig.json', 'pyproject.toml', 'setup.py',
-        \         'setup.cfg', '.git'],
-        \   'root': '', 'reason': '',
-        \ },
-        \ 'clangd': {
-        \   'cmd': deepcopy(get(g:, 'vimrc_lite_lsp_clangd_cmd',
-        \         ['clangd', '--background-index'])),
-        \   'filetypes': ['c', 'cpp', 'cuda'],
-        \   'markers': ['.clangd', 'compile_commands.json', 'CMakeLists.txt',
-        \         'Makefile', '.git'],
-        \   'root': '', 'reason': '',
-        \ },
-        \ }
+  let s:servers = {}
 endif
+for s:kind in keys(s:profiles)
+  if !has_key(s:servers, s:kind)
+    let s:servers[s:kind] = extend(deepcopy(s:profiles[s:kind]),
+          \ {'cmd': s:ServerCommand(s:kind), 'root': '', 'reason': ''})
+    let s:instances[s:kind] = {'kind': s:kind, 'root': '', 'stopped': 0, 'generation': 0}
+  endif
+endfor
 
 function! s:Status() abort
   echom 'Vim LSP: ' . (s:ready ? 'enabled' : s:reason)
@@ -51,15 +83,15 @@ command! VimLspStatus call <SID>Status()
 " 状态面板始终查询打开它的文件；刷新时不能把面板自身当成目标 buffer。
 function! s:BufferReason(buffer) abort
   if !bufexists(a:buffer)
-    return '源文件已关闭'
+    return 'Source file closed'
   elseif !s:ready
     return s:reason
   elseif getbufvar(a:buffer, 'vimrc_lite_large_file', 0)
-    return '大文件模式，已跳过 LSP'
+    return 'Large file mode'
   elseif getbufvar(a:buffer, '&buftype') !=# ''
-    return '辅助窗口，不启用 LSP'
+    return 'LSP is disabled in auxiliary windows'
   elseif empty(bufname(a:buffer))
-    return '未命名文件，不启用 LSP'
+    return 'LSP is disabled for unnamed files'
   endif
   return ''
 endfunction
@@ -78,25 +110,25 @@ function! s:InfoLines(buffer) abort
   " 当前文件生效的服务器优先显示，其余已配置或额外注册的服务器随后列出。
   let names = sort(copy(active)) + filter(names, 'index(active, v:val) < 0')
   let file = bufname(a:buffer)
-  let lines = ['LSP 状态 / r 刷新 / q 或 Esc 关闭', '',
-        \ '文件: ' . (empty(file) ? '[No Name]' : fnamemodify(file, ':p')),
-        \ '文件类型: ' . getbufvar(a:buffer, '&filetype'),
-        \ '客户端: ' . (s:ready ? '已加载 vim-lsp' : s:reason),
-        \ '当前生效: ' . (!empty(reason) ? '无 — ' . reason
-        \   : empty(active) ? '无（查看下方服务器原因）' : join(sort(active), ', ')),
-        \ '诊断显示: ' . (s:ready && getbufvar(a:buffer, 'lsp_diagnostics_enabled',
-        \   get(g:, 'vimrc_lite_lsp_diagnostics', 1)) ? '开启' : '关闭'),
-        \ '待处理请求: ' . len(filter(values(copy(s:requests)),
+  let lines = ['LSP status    [r] Refresh    [q/Esc] Close', '',
+        \ 'File: ' . (empty(file) ? '[No Name]' : fnamemodify(file, ':p')),
+        \ 'File type: ' . getbufvar(a:buffer, '&filetype'),
+        \ 'Client: ' . (s:ready ? 'vim-lsp loaded' : s:reason),
+        \ 'Active servers: ' . (!empty(reason) ? 'None — ' . reason
+        \   : empty(active) ? 'None (see details below)' : join(sort(active), ', ')),
+        \ 'Diagnostics: ' . (s:ready && getbufvar(a:buffer, 'lsp_diagnostics_enabled',
+        \   get(g:, 'vimrc_lite_lsp_diagnostics', 1)) ? 'On' : 'Off'),
+        \ 'Pending requests: ' . len(filter(values(copy(s:requests)),
         \   'v:val.buffer == a:buffer')),
         \ '']
-  let providers = [['definition', '定义 gd'], ['references', '引用 gr'],
-        \ ['hover', '文档 K'], ['completion', '补全 Ctrl-x Ctrl-o'],
-        \ ['rename', '重命名'], ['code_action', '代码操作'],
-        \ ['document_formatting', '全文格式化'],
-        \ ['document_range_formatting', '选区格式化'], ['document_symbol', '符号列表'],
-        \ ['declaration', '声明'], ['type_definition', '类型定义'],
-        \ ['implementation', '实现'], ['workspace_symbol', '工作区符号'],
-        \ ['signature_help', '签名帮助']]
+  let providers = [['definition', 'Definition (gd)'], ['references', 'References (gr)'],
+        \ ['hover', 'Hover (K)'], ['completion', 'Completion (Ctrl-X Ctrl-O)'],
+        \ ['rename', 'Rename'], ['code_action', 'Code actions'],
+        \ ['document_formatting', 'Format document'],
+        \ ['document_range_formatting', 'Format selection'], ['document_symbol', 'Symbols'],
+        \ ['declaration', 'Declaration'], ['type_definition', 'Type definition'],
+        \ ['implementation', 'Implementation'], ['workspace_symbol', 'Workspace symbols'],
+        \ ['signature_help', 'Signature help']]
   for name in names
     let info = index(registered, name) >= 0 ? lsp#get_server_info(name) : {}
     let server = get(s:servers, name, {})
@@ -107,15 +139,15 @@ function! s:InfoLines(buffer) abort
           \ : running ? lsp#get_server_status(name)
           \ : !empty(get(server, 'reason', '')) ? server.reason : lsp#get_server_status(name)
     let applies = index(active, name) >= 0
-    let buffer_status = applies ? '生效'
-          \ : !empty(reason) ? '未生效 — ' . reason
+    let buffer_status = applies ? 'Active'
+          \ : !empty(reason) ? 'Inactive — ' . reason
           \ : has_key(s:instances, name) && !empty(s:instances[name].root)
           \ && index(s:servers[name].filetypes, getbufvar(a:buffer, '&filetype')) >= 0
           \ && get(getbufvar(a:buffer, 'vimrc_lite_lsp_binding', {}), s:Kind(name), '') !=# name
-          \ ? '未生效 — 其他项目'
+          \ ? 'Inactive — different project'
           \ : index(allowed, name) < 0 && index(registered, name) >= 0
-          \ ? '未生效 — 不匹配当前文件类型'
-          \ : '未生效 — ' . status
+          \ ? 'Inactive — file type mismatch'
+          \ : 'Inactive — ' . status
     let Desired = get(server, 'cmd', get(info, 'cmd', get(info, 'tcp', '(unknown)')))
     let Command = running ? get(info, 'cmd', Desired) : Desired
     let executable = type(Command) == type([]) && !empty(Command)
@@ -136,17 +168,17 @@ function! s:InfoLines(buffer) abort
       endfor
     endif
     let lines += [name . ' [' . (applies ? 'ACTIVE' : running ? 'RUNNING' : 'INACTIVE') . ']',
-          \ '  状态: ' . status,
-          \ '  当前文件: ' . buffer_status,
-          \ '  文件类型: ' . join(filetypes, ', '),
-          \ '  命令: ' . string(Command),
-          \ '  可执行文件: ' . (empty(executable) ? '(未找到或未解析)' : executable),
-          \ '  项目根目录: ' . (empty(root) ? '(尚未启动)' : root),
-          \ '  支持功能: ' . (!running ? '(服务器就绪后显示)' : empty(supported)
-          \   ? '(无上述功能)' : join(supported, ' / '))]
+          \ '  Status: ' . status,
+          \ '  Current file: ' . buffer_status,
+          \ '  File types: ' . join(filetypes, ', '),
+          \ '  Command: ' . string(Command),
+          \ '  Executable: ' . (empty(executable) ? '(unresolved)' : executable),
+          \ '  Project root: ' . (empty(root) ? '(not started)' : root),
+          \ '  Capabilities: ' . (!running ? '(available when ready)' : empty(supported)
+          \   ? '(none)' : join(supported, ' / '))]
     if running && string(Command) !=# string(Desired)
-      let lines += ['  重启后命令: ' . string(Desired),
-            \ '  配置检查: ' . (empty(get(server, 'reason', '')) ? '通过' : server.reason)]
+      let lines += ['  Command after restart: ' . string(Desired),
+            \ '  Configuration: ' . (empty(get(server, 'reason', '')) ? 'OK' : server.reason)]
     endif
     call add(lines, '')
   endfor
@@ -206,7 +238,7 @@ function! s:Info() abort
     nnoremap <silent><buffer> r :call <SID>RefreshInfo()<CR>
     nnoremap <silent><buffer> q :call <SID>CloseInfo()<CR>
     nnoremap <silent><buffer> <Esc> :call <SID>CloseInfo()<CR>
-    syntax match VimLspInfoTitle /^LSP 状态.*/
+    syntax match VimLspInfoTitle /^LSP status.*/
     syntax match VimLspInfoField /^\s*[^:]*:/
     syntax match VimLspInfoActive /\[ACTIVE\]/
     syntax match VimLspInfoRunning /\[RUNNING\]/
@@ -229,6 +261,63 @@ function! s:Warn(message) abort
   echom 'Vim LSP: ' . a:message
   echohl None
 endfunction
+
+" 没有语言服务或 clangd 没找到对应文件时，先查同目录，再查项目中的同名文件。
+function! s:AlternateFile() abort
+  let extension = tolower(expand('%:e'))
+  let names = index(['h', 'hh', 'hpp', 'hxx', 'cuh'], extension) >= 0
+        \ ? (extension ==# 'cuh' ? ['cu'] : ['cpp', 'cc', 'c', 'cxx', 'cu'])
+        \ : (extension ==# 'cu' ? ['cuh', 'h', 'hpp'] : ['h', 'hpp', 'hh', 'hxx'])
+  let base = expand('%:t:r') . '.'
+  let root = VimLiteProjectRoot({'purpose': 'clangd', 'markers': s:servers.clangd.markers})
+  for directory in [expand('%:p:h'), root . '/include', root . '/src', root]
+    for suffix in names
+      let path = directory . '/' . base . suffix
+      if filereadable(path)
+        execute 'edit ' . fnameescape(path)
+        return
+      endif
+    endfor
+  endfor
+  for suffix in names
+    let path = findfile(base . suffix, escape(root, ' ,;') . '/**')
+    if !empty(path) && filereadable(path)
+      execute 'edit ' . fnameescape(path)
+      return
+    endif
+  endfor
+  call s:Warn('no matching source/header in ' . root)
+endfunction
+
+function! s:SwitchResult(context, uri) abort
+  if type(a:uri) == type('') && a:uri =~? '^file://'
+    let path = lsp#utils#uri_to_path(a:uri)
+    if filereadable(path)
+      execute 'edit ' . fnameescape(path)
+      return
+    endif
+  endif
+  call s:AlternateFile()
+endfunction
+
+function! s:SwitchSourceHeader() abort
+  if &buftype !=# '' || expand('%:e') !~? '^\%(c\|cc\|cpp\|cxx\|cu\|h\|hh\|hpp\|hxx\|cuh\)$'
+    call s:Warn('open a C/C++ or CUDA source/header file first')
+    return
+  endif
+  if s:ready
+    for name in lsp#get_allowed_servers()
+      if has_key(s:instances, name) && s:Kind(name) ==# 'clangd' && lsp#is_server_running(name)
+        let context = s:Context('switchSourceHeader', 1)
+        call s:Request(context, 'textDocument/switchSourceHeader', {'uri': context.uri},
+              \ function('s:SwitchResult'), name)
+        return
+      endif
+    endfor
+  endif
+  call s:AlternateFile()
+endfunction
+command! VimSwitchSourceHeader call <SID>SwitchSourceHeader()
 
 function! s:Action(action, range, first, last) abort
   if !s:ready
@@ -562,7 +651,14 @@ endfunction
 
 function! s:RequestTimeout(context, timer) abort
   if s:ValidContext(a:context)
-    call s:Warn('request timed out: ' . a:context.method)
+    if a:context.method ==# 'textDocument/switchSourceHeader'
+      call s:CancelRequest(a:context)
+      call s:AlternateFile()
+      return
+    endif
+    if a:context.method !=# 'textDocument/completion'
+      call s:Warn('request timed out: ' . a:context.method)
+    endif
   endif
   call s:CancelRequest(a:context)
 endfunction
@@ -577,7 +673,21 @@ function! s:RequestResult(context, Handler, data) abort
   endif
   let response = get(a:data, 'response', {})
   if has_key(response, 'error')
-    call s:Warn(get(response.error, 'message', 'language server request failed'))
+    if a:context.method ==# 'textDocument/switchSourceHeader'
+      call s:AlternateFile()
+      return
+    endif
+    if a:context.method ==# 'textDocument/completion'
+      " 索引切换时服务可能要求重新查询，只对仍在原位的请求重试一次。
+      let data = get(response.error, 'data', {})
+      if type(data) == type({}) && get(data, 'retriggerRequest', 0)
+            \ && !get(a:context, 'retried', 0)
+        let a:context.retried = 1
+        call s:QueueMembers(a:context)
+      endif
+    else
+      call s:Warn(get(response.error, 'message', 'language server request failed'))
+    endif
     return
   endif
   try
@@ -632,6 +742,102 @@ function! s:CancelObsoleteRequests() abort
     endif
   endfor
 endfunction
+
+" 自动补全只在成员运算符后触发，普通单词仍由 completion.vim 分批扫描。
+function! s:MemberReady() abort
+  return mode(1) ==# 'i' && !pumvisible() && !&paste && &modifiable && &buftype ==# ''
+        \ && &l:omnifunc ==# 'lsp#complete' && !get(b:, 'vimrc_lite_large_file', 0)
+        \ && get(b:, 'vimrc_lite_completion_owner', '') !=# 'lsp'
+        \ && get(b:, 'vimrc_lite_lsp_auto_completion', get(g:, 'vimrc_lite_lsp_auto_completion', 1))
+endfunction
+
+function! s:MemberResult(context, result) abort
+  if !s:MemberReady() || getchar(1) != 0
+    return
+  endif
+  let items = type(a:result) == type({}) ? get(a:result, 'items', []) : a:result
+  if type(items) != type([]) || empty(items)
+    return
+  endif
+  " 限制转换量，沿用手动补全的 UTF-16 列转换、文档和附加编辑处理。
+  let limit = max([1, get(g:, 'vimrc_lite_completion_max', 100)])
+  let menu = lsp#omni#get_vim_completion_items({
+        \ 'server': lsp#get_server_info(a:context.server), 'position': a:context.position,
+        \ 'response': {'result': items[: limit - 1]}})
+  if !empty(menu.items) && menu.startcol > 0 && menu.startcol <= col('.')
+    let b:vimrc_lite_completion_owner = 'lsp'
+    call complete(menu.startcol, menu.items)
+  endif
+endfunction
+
+" 检查嵌套的语法组，避免字符串转义等子组遮住外层注释或字符串。
+function! s:InLiteral() abort
+  if !has('syntax')
+    return 0
+  endif
+  let column = col('.') - 1
+  for id in synstack(line('.'), column) + [synID(line('.'), column, 1)]
+    if synIDattr(id, 'name') =~? 'comment\|string\|character'
+          \ || synIDattr(synIDtrans(id), 'name') =~? 'comment\|string\|character'
+      return 1
+    endif
+  endfor
+  return 0
+endfunction
+
+function! s:RequestMembers(context, timer) abort
+  if !s:MemberReady() || !s:ValidContext(a:context) || getchar(1) != 0
+        \ || s:InLiteral()
+    call s:CancelRequest(a:context)
+    return
+  endif
+  let caps = lsp#get_server_capabilities(a:context.server).completionProvider
+  let trigger = index(get(caps, 'triggerCharacters', []), a:context.trigger) >= 0
+        \ ? {'triggerKind': 2, 'triggerCharacter': a:context.trigger} : {'triggerKind': 1}
+  call s:Request(a:context, 'textDocument/completion',
+        \ {'textDocument': {'uri': a:context.uri}, 'position': a:context.position,
+        \ 'context': trigger}, function('s:MemberResult'))
+endfunction
+
+function! s:QueueMembers(context) abort
+  let s:requests[a:context.key] = a:context
+  let a:context.timer = timer_start(60, function('s:RequestMembers', [a:context]))
+endfunction
+
+function! s:MemberChanged() abort
+  if !s:MemberReady() || col('.') < 3 || col('.') > 8192
+    return
+  endif
+  let text = getline('.')
+  let op = text[col('.') - 2] ==# '.' ? '.' : strpart(text, col('.') - 3, 2)
+  if index(get(s:member_ops, &filetype, []), op) < 0
+    return
+  endif
+  let base = strpart(text, 0, col('.') - 1 - strlen(op))
+  if base !~# '\%(\k\|[])}>]\)$' || base =~# '\<\d\+$'
+    return
+  endif
+  for server in lsp#get_allowed_servers()
+    if lsp#is_server_running(server) && lsp#capabilities#has_completion_provider(server)
+      let ctx = s:Context('members', 1)
+      let ctx.server = server
+      let ctx.generation = get(get(s:instances, server, {}), 'generation', 0)
+      let ctx.trigger = op[-1:]
+      call s:QueueMembers(ctx)
+      return
+    endif
+  endfor
+endfunction
+
+function! s:CancelMembers() abort
+  let key = bufnr('%') . ':members'
+  if has_key(s:requests, key)
+    call s:CancelRequest(s:requests[key])
+  endif
+endfunction
+
+let s:member_ops = {'python': ['.'], 'c': ['.', '->'], 'cpp': ['.', '->', '::'],
+      \ 'cuda': ['.', '->', '::'], 'rust': ['.', '::']}
 
 function! s:EditContext(operation) abort
   let context = s:Context(a:operation, 0)
@@ -1111,7 +1317,7 @@ function! s:SignatureResult(context, result) abort
       if type(label) == type([])
         let label = lsp#utils#utf16#strpart(signature.label, label[0], label[1] - label[0])
       endif
-      call add(lines, '参数: ' . label)
+      call add(lines, 'Parameter: ' . label)
     endif
     let lines += s:MarkupLines(get(signature, 'documentation', '')) + ['']
   endfor
@@ -1708,13 +1914,23 @@ function! s:RegisterInstance(name) abort
   let capabilities.textDocument.signatureHelp.signatureInformation =
         \ {'documentationFormat': ['markdown', 'plaintext'], 'activeParameterSupport': v:true,
         \ 'parameterInformation': {'labelOffsetSupport': v:true}}
-  call lsp#register_server({'name': a:name, 'allowlist': server.filetypes,
+  let info = {'name': a:name, 'allowlist': server.filetypes,
         \ 'vimrc_generation': s:instances[a:name].generation,
         \ 'cmd': copy(server.cmd), 'buffer_filter': function('s:FilterBuffer', [a:name]),
         \ 'capabilities': capabilities,
         \ 'config': {'sort': {'max': 10000}},
-        \ 'initialization_options': kind ==# 'clangd' ? {'clangdFileStatus': v:true} : {},
-        \ 'root_uri': function('s:RootUri', [a:name])})
+        \ 'initialization_options': {},
+        \ 'root_uri': function('s:RootUri', [a:name])}
+  if kind ==# 'clangd'
+    let info.initialization_options = {'clangdFileStatus': v:true}
+  elseif kind ==# 'rust-analyzer' && empty($CARGO_NET_OFFLINE)
+    " 仅限制语言服务器启动的 Cargo，仍可分析本地已缓存的依赖。
+    let info.env = {'CARGO_NET_OFFLINE': 'true'}
+  elseif kind ==# 'taplo'
+    " Taplo 通过 workspace/configuration 查询 evenBetterToml，默认会访问 SchemaStore。
+    let info.workspace_config = {'evenBetterToml': {'schema': {'catalogs': []}}}
+  endif
+  call lsp#register_server(info)
 endfunction
 
 function! s:PrepareBuffer(buffer) abort
@@ -1732,7 +1948,7 @@ function! s:PrepareBuffer(buffer) abort
   let binding = {}
   let preview = get(s:, 'previewing_reference', 0)
         \ || getbufvar(a:buffer, 'vimrc_lite_lsp_preview', 0)
-  for kind in ['pyright', 'clangd']
+  for kind in keys(s:profiles)
     if index(s:servers[kind].filetypes, filetype) < 0
       continue
     endif
@@ -1770,18 +1986,18 @@ function! s:PrepareBuffer(buffer) abort
 endfunction
 
 function! s:ReloadSettings() abort
-  for kind in ['pyright', 'clangd']
-    let command = deepcopy(get(g:, 'vimrc_lite_lsp_' . kind . '_cmd',
-          \ kind ==# 'pyright' ? ['pyright-langserver', '--stdio']
-          \ : ['clangd', '--background-index']))
-    let reason = type(command) != type([]) || empty(command)
+  for kind in keys(s:profiles)
+    let command = s:ServerCommand(kind)
+    let reason = type(command) == type([]) && empty(command) ? 'disabled'
+          \ : type(command) != type([])
           \ || !empty(filter(copy(command), 'type(v:val) != type("")'))
           \ ? 'invalid command (expected a nonempty list of strings)'
           \ : !executable(command[0]) ? 'missing executable: ' . command[0] : ''
     for name in keys(s:instances)
       if s:Kind(name) ==# kind
         let s:servers[name].cmd = deepcopy(command)
-        let s:servers[name].filetypes = kind ==# 'clangd' ? ['c', 'cpp', 'cuda'] : ['python']
+        let s:servers[name].filetypes = copy(s:profiles[kind].filetypes)
+        let s:servers[name].markers = copy(s:profiles[kind].markers)
         let info = lsp#get_server_info(name)
         if !empty(info)
           let info.allowlist = copy(s:servers[name].filetypes)
@@ -1914,22 +2130,7 @@ function! s:BeforeRename() abort
   endif
 endfunction
 
-if !s:ready
-  for s:name in sort(keys(s:servers))
-    let s:server = s:servers[s:name]
-    let s:instances[s:name] = {'kind': s:name, 'root': '', 'stopped': 0, 'generation': 0}
-    if type(s:server.cmd) != type([]) || empty(s:server.cmd)
-          \ || !empty(filter(copy(s:server.cmd), 'type(v:val) != type("")'))
-      let s:server.reason = 'invalid command (expected a nonempty list of strings)'
-    elseif !executable(s:server.cmd[0])
-      let s:server.reason = 'missing executable: ' . s:server.cmd[0]
-    else
-      call s:RegisterInstance(s:name)
-    endif
-  endfor
-else
-  call s:ReloadSettings()
-endif
+call s:ReloadSettings()
 let s:ready = 1
 if exists('s:ExitSubscription')
   call s:ExitSubscription()
@@ -1949,6 +2150,11 @@ augroup vimrc_lite_lsp
   autocmd BufEnter * call s:BufferEntered()
   autocmd BufEnter,WinEnter,TabEnter,BufWipeout * call s:CancelObsoleteRequests()
   autocmd CursorMoved,TextChanged,TextChangedI * call s:CancelObsoleteRequests()
+  if has('patch-8.0.1493')
+    autocmd TextChangedI * call s:MemberChanged()
+    autocmd InsertLeave,BufLeave * call s:CancelMembers()
+    autocmd User VimLspCompletionStart call s:CancelMembers()
+  endif
   autocmd InsertLeave,BufLeave * call lsp#omni#leave()
   autocmd CompleteDone * call lsp#omni#done()
   autocmd CursorMoved,BufEnter,WinEnter,TabEnter * call s:CloseMovedDocument()

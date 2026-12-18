@@ -84,8 +84,8 @@ usage() {
 
 只为系统软件安装调用 sudo；请以目标用户身份运行整个脚本。
 支持 apt-get、dnf、yum、apk、pacman、zypper，不下载任何 Vim 插件。
-搜索需要 fd/fdfind、ripgrep、gawk 和 fzf 0.29.0+；缺少时只提示，不自动安装。
-LSP 使用本目录保存的 vim-lsp；Pyright/clangd 由用户自行安装，缺失时只提示。
+交互搜索需要 fd/fdfind、ripgrep、gawk 和 fzf 0.29.0+，缺少时使用简化搜索。
+LSP 使用本目录保存的 vim-lsp。按需安装 Pyright、clangd、rust-analyzer、Marksman 或 Taplo。
 EOF
 }
 
@@ -153,14 +153,15 @@ if (( ! config_only )); then
     command -v fzf >/dev/null 2>&1 || missing_search+=(fzf)
     command -v gawk >/dev/null 2>&1 || missing_search+=(gawk)
     if (( ${#missing_search[@]} )); then
-        printf '搜索依赖缺失：%s；请手动安装，不影响配置复制。\n' "${missing_search[*]}"
+        printf '交互搜索缺少 %s，将按可用工具使用简化搜索。\n' "${missing_search[*]}"
         printf 'Debian/Ubuntu 示例：sudo apt install fd-find ripgrep fzf gawk\n'
     fi
     missing_lsp=()
-    command -v pyright-langserver >/dev/null 2>&1 || missing_lsp+=(pyright-langserver)
-    command -v clangd >/dev/null 2>&1 || missing_lsp+=(clangd)
+    for server in pyright-langserver clangd rust-analyzer marksman taplo; do
+        command -v "$server" >/dev/null 2>&1 || missing_lsp+=("$server")
+    done
     if (( ${#missing_lsp[@]} )); then
-        printf 'LSP 服务器缺失：%s；请手动安装或配置命令路径，不影响基础编辑和配置复制。\n' "${missing_lsp[*]}"
+        printf '未检测到可选语言服务 %s，按需安装即可。基础编辑和配置复制不受影响。\n' "${missing_lsp[*]}"
     fi
 fi
 

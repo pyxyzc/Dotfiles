@@ -1,10 +1,12 @@
 # 离线极简 Vim
 
-面向 Linux 上的完整 Vim 8/9，主要用于 Python、C/C++，也为 CUDA 文件启用 clangd。
+面向 Windows 和 Linux 上的完整 Vim 8/9，支持 Python、C/C++、CUDA、Rust、Markdown 和 TOML。
 配置与 TokyoNight Night
 主题全部在本目录，随配置保存固定版本的 `vim-lsp`。
-没有插件管理器或自动下载；语言服务器 Pyright、clangd 及其运行环境由用户自行安装。
+配置不使用插件管理器，不在启动时下载软件。只需为常用语言安装对应的服务器和运行环境。
 主题默认透明背景，不需要特殊字体。
+Vim 内置消息、模式提示、菜单、帮助、快捷键列表、LSP 面板和 Markdown 预览使用英文。
+文件名和正文保留原文，编辑编码为 UTF-8。外部工具和语言服务器返回的内容按原文显示。
 Markdown 使用轻量原生高亮与写作辅助；浏览器预览显式启动，渲染资源随配置离线保存。
 
 全项目性能审查、实测对照、复测命令和未完成项见 [PERFORMANCE.md](PERFORMANCE.md)。
@@ -13,7 +15,7 @@ Markdown 使用轻量原生高亮与写作辅助；浏览器预览显式启动�
 
 `.vimrc` 保留基础设置、通用功能和快捷键；`ui.vim` 统一栏位、分隔线、面板和浮窗的外观；
 `buffers.vim` 管理顶部 buffer 栏、
-buffer 切换与关闭，`edit.vim` 提供清空、去空白和注释切换等编辑辅助；
+buffer 切换与关闭，`edit.vim` 提供移行、包围符、去空白和注释切换等编辑辅助；
 `markdown.vim` 提供轻量显示与写作，`markdown-structure.vim` 分批维护结构索引，
 `markdown-preview.vim` 与 `markdown/` 仅在显式预览时工作；
 `pins.vim` 提供随代码行移动、跨 Vim 重启恢复的持久 pin；
@@ -72,7 +74,15 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\vim-install.ps1 
 `.vim\mappings.vim` 会保留。在默认目录安装后，运行 `vim` 即可。
 使用 `-TargetDir` 试装后，可用 `vim -u "$env:TEMP\vim-demo\_vimrc"` 加载试装配置。
 
-项目搜索仍依赖 Bash 和下文列出的 Unix 工具。使用 WSL 中的 Vim 时，请按 Linux 方式安装。
+原生 Windows 上只装 `rg` 即可异步搜索。需要交互筛选和预览时，可以用
+`scoop install git fd ripgrep fzf gawk` 安装依赖。配置会查找 Scoop 或常见安装目录中的
+Git Bash，跳过系统自带的 WSL `bash.exe`，不修改系统 PATH。
+使用 WSL 中的 Vim 时，请按 Linux 方式安装。
+语言服务按需安装，可用 `scoop install clangd rust-analyzer marksman taplo` 和
+`npm install -g pyright`。Rust 项目还需要 `cargo` 和 `rustc`。已有 Rust 工具链可直接复用，
+没有时可选 `scoop install rust-gnu`。标准库补全需要与编译器版本匹配的 `rust-src`。
+Windows 中若 npm 的入口是 `.cmd`，配置会查找同目录下的 Pyright 包并用 Node 启动。
+显式指定的服务器命令始终优先。配置安装器和 Vim 启动过程均不下载语言服务器。
 
 ### Linux / WSL
 
@@ -133,7 +143,7 @@ bash ~/Dotfiles/vim/vim-clean.sh
 缺失 Vim 且机器断网时，需要先用系统的离线软件包安装 Vim，或使用 `--config-only`。
 有 Vim 但版本过旧、缺少必要功能时，也会尝试系统软件安装，并再次检查。
 
-文件查找需要 `fd`（或 `fdfind`）和 `fzf`；文本搜索需要 `rg` 和 `fzf`；
+若要使用交互式文件查找和实时搜索，请安装 Bash、`fd`（或 `fdfind`）、`rg` 和 `fzf`。
 流式结果处理需要 GNU awk（`gawk`），预览使用 head/tail/od。
 选择 gawk 是为了让 NUL 分隔的稀疏结果立即送达；mawk 的输入缓冲可能等到扫描结束。
 fzf 以 **0.29.0 及以上版本**为兼容基线；Vim 需要 `+terminal` 和 `+timers`。
@@ -204,7 +214,11 @@ vim --cmd 'let g:vimrc_lite_transparent = 0' -u ~/Dotfiles/vim/.vimrc
 | `g:vimrc_lite_dashboard` | `1` | 无参数交互启动时显示首页；设为 `0` 关闭自动显示 |
 | `g:vimrc_lite_buffer_slogans` | 下方三句 | 顶部 buffer 栏右侧的自定义 slogan 列表；空列表不显示 |
 | `g:vimrc_lite_persistent_undo` | `1` | 持久撤销；设为 `0` 不保存撤销记录 |
-| `g:vimrc_lite_completion_max` | `100` | 自动单词补全的菜单上限；继续输入按新前缀重新扫描，手动补全不受此上限影响 |
+| `g:vimrc_lite_trim_on_save` | `1` | 保存代码时清除行尾空格和 Tab，可用同名 `b:` 变量单独覆盖 |
+| `g:vimrc_lite_trim_filetypes` | `['python', 'c', 'cpp', 'cuda', 'vim', 'sh', 'rust']` | 自动清理的文件类型 |
+| `g:vimrc_lite_search_fzf` | `1` | 工具可用时使用 fzf，设为 `0` 可直接使用简化搜索 |
+| `g:vimrc_lite_search_max_results` | `10000` | 简化搜索最多保留的 quickfix 条目数 |
+| `g:vimrc_lite_completion_max` | `100` | 自动单词和语义补全的候选上限，手动补全不受此上限影响 |
 | `g:vimrc_lite_search_highlight` | `1` | 文本搜索预览的轻量语法高亮；设为 `0` 使用纯文本预览 |
 | `g:vimrc_lite_search_ordinal` | `1` | 当前文件搜索的行尾序号；设为 `0` 隐藏 |
 | `g:vimrc_lite_netrw_fast_listing` | `1` | 对已核对的 netrw 实现启用本地树批量列举；设为 `0` 回退原生列举 |
@@ -216,10 +230,15 @@ vim --cmd 'let g:vimrc_lite_transparent = 0' -u ~/Dotfiles/vim/.vimrc
 | `g:vimrc_lite_context` | `1` | 在底部状态栏文件名后显示当前类／函数名称 |
 | `g:vimrc_lite_lsp_pyright_cmd` | `['pyright-langserver', '--stdio']` | Python 服务器的命令参数列表 |
 | `g:vimrc_lite_lsp_clangd_cmd` | `['clangd', '--background-index']` | C/C++ 服务器的命令参数列表 |
+| `g:vimrc_lite_lsp_rust_analyzer_cmd` | `['rust-analyzer']` | Rust 服务 |
+| `g:vimrc_lite_lsp_marksman_cmd` | `['marksman', 'server']` | Markdown 服务 |
+| `g:vimrc_lite_lsp_taplo_cmd` | `['taplo', 'lsp', 'stdio']` | TOML 服务 |
+| `g:vimrc_lite_lsp_auto_completion` | `1` | 成员访问时自动请求语义补全，可用同名 `b:` 变量单独覆盖 |
 | `g:vimrc_lite_lsp_diagnostics` | `1` | 新 buffer 默认显示诊断标记及下划线；设为 `0` 仅缓存诊断 |
 | `g:vimrc_lite_lsp_request_timeout_ms` | `10000` | LSP 操作及手动语义补全的超时，单位毫秒 |
 
-重载 vimrc 会更新函数、界面设置及服务器命令配置，保留已有进程。
+服务器命令设为 `[]` 可单独禁用，例如在 `~/.vim/settings.vim` 写入
+`let g:vimrc_lite_lsp_marksman_cmd = []`。重载 vimrc 会更新函数、界面设置及命令，保留已有进程。
 修改服务器命令后用 `:VimLspRestart` 应用到当前项目；全局 LSP 开关建议在启动前设置。
 
 ## 项目根与搜索范围
@@ -227,12 +246,14 @@ vim --cmd 'let g:vimrc_lite_transparent = 0' -u ~/Dotfiles/vim/.vimrc
 搜索、任务、终端、会话和语言服务共用 `VimLiteProjectRoot()` 的定位逻辑。
 从当前普通文件所在目录向上寻找最近的项目标记；直接打开目录时从该目录开始，
 特殊 buffer 使用当前工作目录。无标记时使用文件所在目录。
-通用标记包含 Git/Hg/SVN、`pyproject.toml`、`CMakeLists.txt`、编译数据库和任务文件；
-语言服务保留各自的标记列表，以识别仓库中的 Python 或 C/C++ 子工程。
+通用标记包含 Git/Hg/SVN、`pyproject.toml`、`CMakeLists.txt`、编译数据库、任务文件、
+`Cargo.toml`、`rust-project.json`、`.marksman.toml`、`taplo.toml` 和 `.taplo.toml`。
+各语言服务使用自己的标记列表，以识别同一仓库中的子工程。
 
 `g:vimrc_lite_project_root` 可设为一个路径，或按用途指定路径的字典；
 `b:vimrc_lite_project_root` 优先于全局配置，相对路径以当前文件所在目录为基准。
-字典支持 `default`、`search`、`tasks`、`terminal`、`session`、`pyright`、`clangd`。
+字典支持 `default`、`search`、`tasks`、`terminal`、`session`、`pyright`、`clangd`、
+`rust-analyzer`、`marksman` 和 `taplo`。
 也可用 `g:vimrc_lite_root_markers` 为指定用途配置标记列表。
 
 ```vim
@@ -322,11 +343,17 @@ slogan 不会挤掉原本能显示的 buffer 标签。
 | `"+p`、`"+P`、`"*p`、`"*P` | 远端会话或无系统剪贴板时退回粘贴未命名寄存器；插入模式为 `Ctrl-r +`/`*` |
 | `<leader>bD` | 清空全文；可视模式下删除选区，保留复制寄存器 |
 | `<leader>bw` | 删除行尾空白，保留视图和搜索记录，可撤销 |
+| `[e` / `]e`、`Alt-↑` / `Alt-↓` | 上移／下移当前行或选区，支持次数，保持缩进和选择 |
+| `ys{motion}{符号}`、`yss{符号}` | 包围动作范围或当前行，例如 `ysiw"` 给单词加双引号 |
+| 可视模式 `S{符号}` | 包围字符或整行选区，不支持矩形选区 |
+| `cs{旧}{新}`、`ds{旧}` | 替换或删除包围符，例如 `cs)]`、`ds"` |
+| `<leader>hh` | 在 C/C++、CUDA 源文件和头文件之间切换 |
 | `vaf` / `vif` | 选择当前函数整体／函数体 |
 | `vac` / `vic` | 选择当前类整体／类体 |
 | `vab` / `vib` | 选择当前条件、循环或异常控制块整体／内容 |
 | `daf` / `yaf` / `cif` | 删除／复制函数整体，或修改函数体；同样支持 `ac/ic`、`ab/ib` |
 | `gcc`、`gc{motion}` | 注释／取消注释当前行、动作范围或可视选区，可带计数；空行保持不变 |
+| 可视模式 `<leader>=` | 输入分隔符并回车，对齐选中行。直接回车默认按 `=` 对齐 |
 | `tn` / `tj` / `tk` / `to` | 新建／上一个／下一个／只留当前标签页 |
 | `<leader>aN` / `an` | 在新标签页打开当前 buffer／新建空标签页 |
 | `<leader>ah` / `al` / `ao` | 标签页左移／右移／只留当前 |
@@ -339,10 +366,10 @@ slogan 不会挤掉原本能显示的 buffer 标签。
 | 文件树内 `c` / `x` / `p` | 复制／剪切／粘贴，粘贴到光标所在目录或当前浏览目录 |
 | 文件树内 `y` / `Y` | 复制文件名／相对树根的路径；远端会话同时发送 OSC 52 |
 | 文件树内 `R` / `H` | 刷新列表／显示或隐藏点文件 |
-| `<leader>ff` | fd/fdfind 枚举文件，fzf 即时模糊筛选 |
-| `<leader>fp` | ripgrep 实时正则搜索，预览并跳转到匹配位置 |
+| `<leader>ff` | 查找项目文件，优先使用 fd + fzf，否则用原生 `:find` |
+| `<leader>fp` | 项目文本搜索，优先使用 rg + fzf，其次是异步 rg 和原生 `:vimgrep` |
 | `]c` / `[c` | 跳转到下一个／上一个 Git hunk；支持未保存 buffer 和未跟踪文件 |
-| `<leader>fr` | fzf 筛选 Vim 保存的最近文件，只显示文件列表，回车打开 |
+| `<leader>fr` | 查看最近文件，优先使用 fzf，否则使用 `:browse oldfiles` |
 | `<leader>fw` | 搜索当前单词；可视模式搜索单行选区，初始内容按字面值匹配 |
 | `<leader>fh` | 清除本次搜索高亮 |
 | `<leader>pp` | 切换当前行的 pin；可视模式逐行反转所选各行 |
@@ -507,7 +534,7 @@ Markdown 超过 10 万行时同样使用快速模式，阈值由
 一级标题使用大号横幅，二级使用带侧边线的色块，三至六级通过细线、字号和字重区分。
 包含表格、任务、代码高亮、提示块、相对图片和 KaTeX 公式；Mermaid／PlantUML 保留源码。
 未保存文本在暂停输入约 250 ms 后合并同步，快照分批捕获，旧快照会被新编辑取消；
-移动光标不发请求，浏览器的「跟随编辑」定位到最近同步的编辑位置。
+移动光标不发请求，浏览器的「Follow edits」定位到最近同步的编辑位置。
 原始 HTML 按文字显示，图片仅提供文档目录内的资源。
 
 `:VimMarkdownPreview!` 只显示 URL，适合 SSH 端口转发；例如随机端口为 45678：
@@ -530,6 +557,23 @@ let g:vimrc_lite_markdown_synmaxcol = 512
 let g:vimrc_lite_markdown_browser = ['firefox', '--new-tab']
 ```
 
+## 编辑与保存
+
+选中多行后按 `Space =`，直接回车对齐等号，也可输入 `=>`、`:`、`|` 等再回车。
+`:%VimAlign =>` 对齐整篇文件。按字面量匹配每行第一个分隔符，不解析正则或代码语法。
+只调整分隔符前的空白，按中文和 Tab 的实际显示宽度补齐，最长左侧后留一个空格。
+缺少分隔符或左侧为空的行保持原样。按一次 `u` 可撤销整次对齐。
+
+包围符支持圆括号、方括号、花括号、尖括号、单双引号和反引号。
+左右括号都表示同一对，保留内部空白。输入 `ysiw)` 可把 `foo` 改成 `(foo)`，
+再按 `cs)]` 得到 `[foo]`，按 `ds]` 恢复 `foo`。选符号时按 Esc 取消。
+移行操作不重新缩进；终端无法区分 Alt 和方向键时可直接使用 `[e` / `]e`。
+
+普通保存和保存全部都会在写入前按文件类型清理行尾空格及 Tab。跳过 Markdown、
+大文件、二进制、只读及特殊 buffer。要只手动清理，在 `~/.vim/settings.vim` 中写
+`let g:vimrc_lite_trim_on_save = 0`，仍可按 `<leader>bw`。
+临时保留当前文件的行尾空白可执行 `:let b:vimrc_lite_trim_on_save = 0`。
+
 ## Python / C++ 工作流
 
 - Python/C/C++/CUDA 使用 4 空格缩进，Makefile 保留 Tab。
@@ -548,6 +592,9 @@ let g:vimrc_lite_markdown_browser = ['firefox', '--new-tab']
   `ab`/`ib` 在 Python、C/C++/CUDA 中按缩进或大括号选择函数、类和常见控制块。
   支持可视选择及 `d/y/c` 等操作符，例如 `yaf`、`dic`、`cab`；未找到结构时取消操作。
 - 已有 tags 文件时使用 `Ctrl-]` 和 `Ctrl-t`；配置不自动生成索引。
+- `<leader>hh` 或 `:VimSwitchSourceHeader` 优先请求已运行的 clangd。没有服务或未返回
+  可读文件时，先查同目录，再查项目的 `include/`、`src/` 和根目录，最后递归找同名文件。
+  多个同名文件时打开首个匹配项；只打开已有文件，未保存的编辑保留在原 buffer。
 - 构建使用项目自己的命令或 `:make`，不默认指定 C++ 标准或自动运行代码。
 
 首次读取大小 ≥ 1 MiB 的文件时，自动使用纯文本轻量模式，关闭语法高亮和自动折叠，
@@ -579,8 +626,21 @@ npm install -g pyright
 clangd 可通过系统包管理器或其官方发行包安装。离线机器应提前准备好服务器和
 所需运行环境；仅复制本配置不会带入 Node.js 或 clangd。
 
-打开 Python 文件时启动 Pyright，打开 C/C++ 文件时启动 clangd。
-服务器成功连接后，仅在对应的普通文件 buffer 中启用以下按键：
+| 文件类型 | 可选服务 | 自动触发语义补全的运算符 |
+|---|---|---|
+| Python | Pyright | `.` |
+| C | clangd | `.`、`->` |
+| C++、CUDA | clangd | `.`、`->`、`::` |
+| Rust | rust-analyzer | `.`、`::` |
+| Markdown | Marksman | 手动补全 |
+| TOML | Taplo | 手动补全 |
+
+服务只在打开匹配的普通文件时启动。未安装对应命令时，单词补全、Markdown 写作工具
+和对齐仍可用。离线部署请提前备好所需的可执行文件、项目依赖和本地缓存。
+若未设置 `CARGO_NET_OFFLINE`，只给 rust-analyzer 子进程设置 `CARGO_NET_OFFLINE=true`。
+Taplo 的远程 schema 目录默认为空。项目显式引用的远程资源仍需自行准备本地副本。
+
+服务器连接后，在对应文件中可使用以下按键，具体能力见 `:VimLspInfo`。
 
 | 按键 | 功能 |
 | --- | --- |
@@ -598,7 +658,10 @@ clangd 可通过系统包管理器或其官方发行包安装。离线机器应�
 复用文档内容，不重复请求。文档窗口中可搜索、滚动，`q` / `Esc` 返回代码。
 较旧 Vim 使用普通预览窗口，同样支持第二次 `K` 进入阅读。
 
-自动单词补全继续保留；`Ctrl-x Ctrl-o` 的语义菜单优先占用补全界面，按服务器排序，
+Vim 8.0.1493 及以上在成员运算符后停顿 60 毫秒会异步请求补全，跳过数字小数点和
+语法高亮识别出的注释、字符串。继续输入、切换位置或离开插入模式会丢弃过期结果。
+在 `~/.vim/settings.vim` 写 `let g:vimrc_lite_lsp_auto_completion = 0` 可关闭自动触发。
+普通输入仍按前缀补全单词。`Ctrl-x Ctrl-o` 手动语义补全优先占用菜单，按服务器排序，
 支持浮窗和 `CompleteChanged` 的 Vim 会在选中候选后显示详情并按需解析文档。
 取消或失效的候选不会应用附加编辑。
 默认诊断只显示 sign 与下划线，普通光标移动不弹窗或在消息栏提示；
@@ -671,6 +734,9 @@ LSP 不改变 Vim 的 `:pwd`，搜索模块也继续使用自己的项目定位�
   `setup.py`、`setup.cfg` 或 `.git`。
 - C/C++：找最近的 `.clangd`、`compile_commands.json`、`CMakeLists.txt`、
   `Makefile` 或 `.git`。
+- Rust 使用 `Cargo.toml`、`rust-project.json` 或 `.git`。
+- Markdown 使用 `.marksman.toml` 或 `.git`。
+- TOML 使用 `taplo.toml`、`.taplo.toml`、`Cargo.toml`、`pyproject.toml` 或 `.git`。
 - 找不到标记时，使用当前文件所在目录。
 
 Python 沿用启动 Vim 时的环境和项目配置。可在激活虚拟环境后启动 Vim；
@@ -703,7 +769,7 @@ CompileFlags:
 
 详见 [clangd 编译数据库设置](https://clangd.llvm.org/config#compilationdatabase)。
 本配置不执行构建，不生成数据库，也不硬编码 C++ 标准。未配置编译参数时，
-clangd 的跨文件跳转和补全可能不完整。首版不注册 CUDA 文件的语言服务器。
+clangd 的跨文件跳转和补全可能不完整。也可以运行下文示例中的 `:VimTask configure`。
 
 ### Unicode 位置兼容
 
@@ -745,9 +811,23 @@ Pyright／clangd 的层级符号范围。例如 `main.py:Parser:parse`；嵌套�
 缺少这些功能时保留原生搜索。
 计数最多用时 20 毫秒，未能完整统计时隐藏标记，避免显示不准确的序号。
 
-搜索从当前文件目录向上找最近的 `.git`、`_darcs`、`.hg`、`.bzr`、`.svn`、
-`Makefile`、`package.json` 或 `pom.xml`；首页和无文件 buffer 从当前工作目录开始。
-找不到标记时使用当前工作目录。仅搜索进程切换目录，Vim 的 `:pwd` 保持不变。
+项目搜索使用[搜索范围](#项目根与搜索范围)中指定的根目录，Vim 的 `:pwd` 保持不变。
+`:VimHealth` 显示文件查找和文本搜索分别使用的工具。
+
+### 简化搜索
+
+缺少交互工具或关闭 fzf 时，按键不变。文件查找输入文件名后回车，Tab 可补全；
+最近文件使用 `:browse oldfiles`。文本搜索有两种工作方式。
+
+- 有 rg 和 Vim 作业支持时，`fp` 输入正则后回车，`fw` 直接按字面值搜索当前词或单行选区。
+  后台执行 rg，结果显示在 quickfix。启动下一次搜索会取消上一次请求，
+  也可执行 `:VimSearchStop`。例如 `:VimSearch TODO`。超出条目上限时标题标记截断。
+- 没有 rg 或作业支持时使用同步 `:vimgrep`，输入 Vim 正则。文件范围遵循 Vim 的
+  通配符规则，不读取 Git 忽略列表。大型项目建议安装 rg。
+
+使用 `[q` / `]q` 跳转结果，`<leader>xQ` 开关 quickfix。
+
+### fzf 交互搜索
 
 - `ff`：优先用 `fd`，否则使用 `fdfind`；默认排除隐藏文件，遵守 ignore 规则。
   fzf 按文件路径进行智能大小写的模糊筛选，支持用空格分隔多个查询词（例如
@@ -765,7 +845,7 @@ Pyright／clangd 的层级符号范围。例如 `main.py:Parser:parse`；嵌套�
   等目录，需要排除的生成文件应写入项目 ignore 文件。搜索读取磁盘内容。
 
 fzf 在居中终端弹窗中运行，宽约 90%、高约 80%，沿用 TokyoNight 配色与透明设置。
-不支持终端弹窗的 Vim 使用底部分屏；缺少必要功能或程序时提示，不使用旧同步搜索。
+不支持终端弹窗的 Vim 使用底部分屏。
 搜索启动时初始化内置终端的字符集，避免分段读取 UTF-8 时中文或光标符号偶发显示成 `�`。
 `fp` 在预览中居中显示命中行及其上下文；宽屏在右侧、窄屏在下方显示。
 前文行数按预览区域的实际高度调整，文件开头不足的部分补空白。
@@ -865,6 +945,7 @@ pin 随上方插删行移动；替换该行文字仍保留 pin。删除整行时
 {
   "tasks": {
     "test": {"cmd": ["python3", "-m", "pytest", "-q"]},
+    "configure": {"cmd": ["cmake", "-S", ".", "-B", "build", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]},
     "build": {"cmd": ["make", "-j4"]},
     "check": {
       "cmd": ["python3", "check.py"],
@@ -914,8 +995,8 @@ pin 随上方插删行移动；替换该行文字仍保留 pin。删除整行时
 
 ## 快捷键查询与环境检查
 
-`<leader>?` / `:VimKeys` 查看实际映射；`:VimKeys rename`、`:VimKeys 搜索` 可按
-按键、功能或命令过滤。支持对应功能时，还显示当前 buffer 的结构文本对象映射。
+`<leader>?` / `:VimKeys` 查看实际映射。用 `:VimKeys rename`、`:VimKeys search` 等命令
+按键位、英文描述或命令过滤。支持对应功能时，还显示当前 buffer 的结构文本对象映射。
 查询窗口内 `q` 关闭。旧 Vim 没有 `maplist()` 时使用原生映射列表。
 新版列表显示 `[global active]`、`[buffer active]` 或 `[global overridden]`，
 并附来源文件及行号；在文件树中执行 `:VimKeys <C-l>` 可同时看到局部和全局映射。
@@ -973,6 +1054,12 @@ OSC 52 要求本地终端允许应用写入剪贴板；tmux 内还需要 `set -g
 实际效果请在 SSH/tmux 中复制中文、多行文本，再在本地应用粘贴验证。
 
 ## 验证
+
+Windows 和 Unix 可直接运行 `python vim/tests/test_portable.py`。测试在临时项目中执行，
+可用 `VIM_TEST_BINARY` 指定 Vim 路径，用 `VIM_TEST_CONFIG` 指向试装后的 vimrc。
+默认使用本地模拟服务验证自动与手动补全。设 `VIM_TEST_SERVERS=1` 可追加本机 clangd 和
+Pyright 的实际跳转测试，并检查已安装的 rust-analyzer、Marksman、Taplo 是否按文件类型启动。
+完整的终端测试需要 Unix 环境。
 
 ```bash
 # 测试只使用 Python 标准库。

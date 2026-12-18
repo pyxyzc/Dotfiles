@@ -57,7 +57,7 @@ function! s:Project(root) abort
       throw 'invalid pin state'
     endif
     for [file, records] in items(data.files)
-      if file !~# '^/' || type(records) != v:t_list
+      if !VimLiteAbsolute(file) || type(records) != v:t_list
         throw 'invalid pin file entry'
       endif
       for record in records
@@ -547,6 +547,7 @@ augroup vimrc_lite_pins
     autocmd BufFilePost * call s:Renamed()
   endif
 augroup END
-if s:supported
+" 启动时命令行文件已有名字但尚未读入，由 BufEnter 恢复。重载时才立即挂接。
+if s:supported && v:vim_did_enter
   call s:Enter()
 endif

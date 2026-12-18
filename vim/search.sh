@@ -96,6 +96,7 @@ preview() {
     start=$((offset > content_start + 32768 ? offset - 32768 : content_start))
     # tail seeks on regular files; head bounds even a huge single line.
     # Early exits intentionally cause SIGPIPE in upstream processes.
+    # Count CRLF as two bytes, matching rg offsets even under Git for Windows.
     {
         if [[ -n "$encoding" ]]; then
             head -c 65536 -- "$search_path" | iconv -f "$encoding" -t UTF-8 2>/dev/null |
@@ -103,7 +104,8 @@ preview() {
         else
             tail -c "+$((start + 1))" -- "$search_path" | head -c 65536
         fi
-    } | preview_matches "$pattern" | LC_ALL=C "$search_awk_bin" -v match_line="$line" -v syntax="$syntax" \
+    } | preview_matches "$pattern" | LC_ALL=C "$search_awk_bin" -v BINMODE=3 \
+        -v match_line="$line" -v syntax="$syntax" \
         -v target_offset="$((offset - start))" -v skip_first="$((start > content_start))" \
         -v by_line="$by_line" -v header_rows="$header_rows" \
         -f "${search_script%/*}/search-preview.awk" || :
@@ -133,7 +135,7 @@ fzf_supports() {
 run() {
     local mode=$1 session=$2 history=$3 colors=$4 capabilities=${5:-} finder=${6:-} highlight=${7:-1}
     local command preview_command preview_window status record encoded rest line column export_command
-    local initial='' count=0
+    local initial='' count=0 windows=0 reload
     # Vim's libvterm can split a UTF-8 character between its default G0 decoder
     # and its UTF-8 decoder when PTY reads start with different byte classes.
     # ASCII G0 makes every non-ASCII byte use the same persistent UTF-8 decoder.
@@ -146,6 +148,15 @@ run() {
     # Prevent the user's global shell/fzf options from rewriting the result protocol or
     # mixing in other file sources.
     export SHELL="$BASH" FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE=''
+    if [[ -n "${MSYSTEM:-}" || "$OSTYPE" == msys* ]]; then
+        # Native Windows fzf needs an absolute shell path for reload and preview.
+        windows=1
+        export SHELL="$(cygpath -ms "$BASH.exe")"
+        options+=("--with-shell=$SHELL -c")
+        if [[ "$history" == - ]]; then history=''; fi
+        if [[ "$capabilities" == - ]]; then capabilities=''; fi
+        if [[ "$finder" == - ]]; then finder=''; fi
+    fi
     if [[ -z "$capabilities" ]]; then
         capabilities='baseline'
         if fzf_supports --scheme=path; then capabilities+=',path'; fi
@@ -177,8 +188,11 @@ run() {
         if [[ "$capabilities" != *',layout'* ]]; then
             preview_window='down,50%'
         fi
+        printf -v reload '%s query %q {q}' "$command" "$session"
+        # The colon form can stall native Windows fzf for several seconds on startup.
+        if (( windows )); then reload="reload($reload)"; else reload="reload:$reload"; fi
         options+=(--prompt='Live grep> ' --disabled --no-sort --print-query --query="$initial"
-            --bind="change:reload:$command query $(printf '%q' "$session") {q}"
+            --bind="change:$reload"
             --preview="$preview_command" --preview-window="$preview_window"
             --bind='ctrl-u:preview-half-page-up,ctrl-d:preview-half-page-down')
         if [[ "$capabilities" == *',resize'* ]]; then
@@ -189,7 +203,8 @@ run() {
         options+=(--prompt='Recent> ' --no-sort)
     fi
     export FZF_DEFAULT_COMMAND
-    if [[ "$mode" == grep ]]; then
+    # Git Bash needs console stdin, so use FZF_DEFAULT_COMMAND for the initial query.
+    if [[ "$mode" == grep ]] && (( !windows )); then
         # rg already performs matching. A single Go scheduler coalesces bursts of
         # typed keys before reload, avoiding repeated cancel/restart poll delays.
         # Empty stdin also avoids starting a shell for the initial empty query.

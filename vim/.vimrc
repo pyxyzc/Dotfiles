@@ -1,5 +1,15 @@
 " 离线 Vim 8/9 配置；<leader> 为空格。说明见同目录 README.md。
 set nocompatible
+" 固定界面语言，保留原来的字符编码、输入法与日期格式。
+if has('multi_lang')
+  language messages C
+endif
+if exists('+langmenu')
+  set langmenu=en
+endif
+if exists('+helplang')
+  set helplang=en
+endif
 let mapleader = ' '
 let maplocalleader = ' '
 " 重新加载配置前，先归还首页临时修改的显示设置。
@@ -111,7 +121,11 @@ set wildignore+=*/build/*,*/dist/*,*/node_modules/*
 set wildignore+=*.pyc,*.o,*.so
 set background=dark
 if exists('+termguicolors')
-  let &termguicolors = get(g:, 'vimrc_lite_truecolor', 1)
+  try
+    let &termguicolors = get(g:, 'vimrc_lite_truecolor', 1)
+  catch /E954:/
+    " Windows 的无控制台批处理环境虽有该选项，却不支持设置真彩色。
+  endtry
 endif
 
 " 仓库内直接试用、符号链接安装、复制安装均可。
@@ -133,6 +147,10 @@ call s:SourceModule('ui.vim')
 
 augroup vimrc_lite
   autocmd!
+  " 旧版 runtime 缺少部分文件类型，优先保留已有识别结果和大文件标记。
+  autocmd BufRead,BufNewFile *.rs setfiletype rust
+  autocmd BufRead,BufNewFile *.toml setfiletype toml
+  autocmd BufRead,BufNewFile *.md,*.markdown setfiletype markdown
   autocmd FileType vim,vimrc setlocal expandtab tabstop=2 softtabstop=2 shiftwidth=2
   autocmd FileType vim,vimrc setlocal textwidth=100 formatoptions-=t
   autocmd FileType python,c,cpp,cuda setlocal expandtab tabstop=4 softtabstop=4 shiftwidth=4
@@ -350,6 +368,7 @@ nnoremap <silent> <leader>gg :VimGit<CR>
 nnoremap <silent> <leader>; :VimTerminal<CR>
 nnoremap <silent> <leader>tt :VimTerminalToggle<CR>
 nnoremap <silent> <leader>rn :VimLspRename<CR>
+nnoremap <silent> <leader>hh :VimSwitchSourceHeader<CR>
 nnoremap <silent> <leader>ca :VimLspCodeAction<CR>
 xnoremap <silent> <leader>ca :<C-u>call VimLspSelection('action', visualmode())<CR>
 nnoremap <silent> <leader>cf :VimLspFormat<CR>

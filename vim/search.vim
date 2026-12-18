@@ -1,6 +1,7 @@
 " fd/rg 提供数据，fzf 运行于 Vim 自带终端；不加载第三方插件。
 let s:helper = fnamemodify(resolve(expand('<sfile>:p')), ':h') . '/search.sh'
 let s:active = {}
+let s:grep = {}
 let s:capabilities = get(s:, 'capabilities', {})
 let s:finders = get(s:, 'finders', {})
 let s:ordinal = get(s:, 'ordinal', {})
@@ -191,10 +192,24 @@ function! s:Colors() abort
         \ . 'prompt:111,pointer:141,info:149,header:146'
 endfunction
 
-" 依赖检查：返回缺失工具列表；bash 与 fzf 为两种模式共用的底线。
+" Windows 的 System32\bash.exe 是 WSL 启动器，不能直接运行本机搜索脚本。
+function! VimLiteSearchBash() abort
+  let bash = exepath('bash')
+  if !has('win32') || (!empty(bash) && bash !~? '[\\/]system32[\\/]bash\.exe$')
+    return bash
+  endif
+  let scoop = empty($SCOOP) ? expand('~/scoop') : $SCOOP
+  for root in [scoop . '/apps/git/current', $ProgramFiles . '/Git', $LOCALAPPDATA . '/Programs/Git']
+    if executable(root . '/bin/bash.exe')
+      return root . '/bin/bash.exe'
+    endif
+  endfor
+  return ''
+endfunction
+
 function! s:MissingTools(mode) abort
   " 只查外部程序；缓存已找到的 fd/fdfind，避免每次遍历 PATH 查找缺失的 fd。
-  let missing = filter(['bash', 'fzf', 'gawk'], 'empty(exepath(v:val))')
+  let missing = filter(['fzf', 'gawk'], 'empty(exepath(v:val))')
   if a:mode ==# 'files'
     let key = string([$PATH, getcwd()])
     let finder = get(s:finders, key, '')
@@ -209,6 +224,17 @@ function! s:MissingTools(mode) abort
     call add(missing, 'rg (ripgrep)')
   endif
   return missing
+endfunction
+
+function! VimLiteSearchBackend(mode) abort
+  if get(g:, 'vimrc_lite_search_fzf', 1) && has('terminal') && has('timers')
+        \ && !empty(VimLiteSearchBash()) && empty(s:MissingTools(a:mode))
+    return 'fzf'
+  endif
+  if a:mode ==# 'grep'
+    return executable('rg') && has('job') && has('channel') ? 'rg' : 'vimgrep'
+  endif
+  return a:mode ==# 'files' ? 'find' : 'oldfiles'
 endfunction
 
 " done 标志也让退出回调在取消、重载或下一次搜索后安全失效。
@@ -538,19 +564,139 @@ function! s:Seed(visual) abort
     call s:Warn('select nonempty text within one line for project search')
     return
   endif
-  call s:Open('grep', escape(text, '\.^$[]*+?{}()|'))
+  call s:Open('grep', text, 1)
+endfunction
+
+" 无交互式搜索工具时，rg 直接输出 quickfix，不经过 shell，也不占用项目任务。
+function! s:StopGrep() abort
+  let state = s:grep
+  let s:grep = {}
+  if has_key(state, 'job') && job_status(state.job) ==# 'run'
+    call job_stop(state.job)
+  endif
+endfunction
+
+function! s:GrepLine(state, channel, message) abort
+  if a:state isnot s:grep || a:state.truncated
+    return
+  endif
+  if len(a:state.items) >= a:state.limit
+    let a:state.truncated = 1
+    call job_stop(a:state.job)
+    return
+  endif
+  let fields = matchlist(a:message, '^\(.\{-}\):\(\d\+\):\(\d\+\):\(.*\)$')
+  if !empty(fields)
+    call add(a:state.items, {'filename': a:state.root . '/' . fields[1],
+          \ 'lnum': str2nr(fields[2]), 'col': str2nr(fields[3]),
+          \ 'text': strpart(fields[4], 0, 4096)})
+  endif
+endfunction
+
+function! s:GrepError(state, channel, message) abort
+  if strlen(a:state.error) < 512
+    let a:state.error .= ' ' . a:message
+  endif
+endfunction
+
+" 退出与输出耗尽的先后顺序不固定。新的搜索、重载和退出都令旧回调失效。
+function! s:GrepDone(state, key, ...) abort
+  if a:state isnot s:grep
+    return
+  endif
+  let a:state[a:key] = a:000[-1]
+  if !has_key(a:state, 'closed') || !has_key(a:state, 'status')
+    return
+  endif
+  let s:grep = {}
+  if !a:state.truncated && a:state.status != 0 && a:state.status != 1
+    call s:Warn('rg failed:' . a:state.error)
+    return
+  endif
+  if empty(a:state.items)
+    call s:Warn('no matches: ' . a:state.query)
+    return
+  endif
+  let title = 'rg: ' . a:state.query . (a:state.truncated ? ' (truncated)' : '')
+  call setqflist([], ' ', {'title': title, 'items': a:state.items})
+  if win_getid() == a:state.origin && bufnr('%') == a:state.buffer && mode() !~# '^[iR]'
+    botright copen
+  endif
+endfunction
+
+function! s:QuickGrep(root, query, literal) abort
+  let args = [exepath('rg'), '--no-config', '--vimgrep', '--smart-case', '--color=never',
+        \ '--hidden', '--glob=!.git/']
+  if a:literal
+    call add(args, '--fixed-strings')
+  endif
+  let state = {'root': a:root, 'query': a:query, 'items': [], 'error': '', 'truncated': 0,
+        \ 'limit': max([1, get(g:, 'vimrc_lite_search_max_results', 10000)]),
+        \ 'origin': win_getid(), 'buffer': bufnr('%')}
+  let s:grep = state
+  let state.job = job_start(args + ['--', a:query, '.'], {'cwd': a:root, 'in_io': 'null',
+        \ 'out_cb': function('s:GrepLine', [state]), 'err_cb': function('s:GrepError', [state]),
+        \ 'close_cb': function('s:GrepDone', [state, 'closed']),
+        \ 'exit_cb': function('s:GrepDone', [state, 'status'])})
+  if job_status(state.job) ==# 'fail'
+    let s:grep = {}
+    call s:Warn('could not start rg')
+  endif
+endfunction
+
+function! s:Fallback(backend, query, literal) abort
+  if a:backend ==# 'oldfiles'
+    browse oldfiles
+    return
+  endif
+  let root = s:ProjectRoot()
+  if a:backend ==# 'find'
+    let origin = bufnr('%')
+    let saved = &l:path
+    try
+      let &l:path = escape(root, ' ,;') . '/**'
+      let name = empty(a:query) ? input('Find: ', '', 'file_in_path') : a:query
+      if !empty(name)
+        execute 'find ' . fnameescape(name)
+      endif
+    catch /E345:/
+      call s:Warn('file not found: ' . name)
+    finally
+      if bufexists(origin)
+        call setbufvar(origin, '&path', saved)
+      endif
+    endtry
+    return
+  endif
+  let rg = a:backend ==# 'rg'
+  let query = empty(a:query) ? input(rg ? 'rg: ' : 'vimgrep: ') : a:query
+  if empty(query)
+    return
+  endif
+  if rg
+    call s:QuickGrep(root, query, a:literal)
+    return
+  endif
+  " 不把搜索文本拼入 Ex 命令，斜线、竖线和引号均按模式处理。
+  let @/ = a:literal ? '\V' . escape(query, '\') : query
+  try
+    let limit = max([1, get(g:, 'vimrc_lite_search_max_results', 10000)])
+    execute 'silent ' . limit . 'vimgrep //gj ' . fnameescape(root) . '/**/*'
+    botright copen
+  catch /E\%(480\|683\):/
+    call s:Warn('no matches: ' . query)
+  catch /^Vim/
+    call s:Warn(v:exception)
+  endtry
 endfunction
 
 function! s:Open(mode, ...) abort
-  if !has('terminal') || !has('timers')
-    call s:Warn('requires Vim +terminal and +timers')
-    return
-  endif
-  let missing = s:MissingTools(a:mode)
-  if !empty(missing)
-    let message = 'missing ' . join(missing, ', ')
-          \ . '; install manually (Debian/Ubuntu: sudo apt install fd-find ripgrep fzf gawk)'
-    call s:Warn(message)
+  call s:StopGrep()
+  let query = get(a:000, 0, '')
+  let literal = get(a:000, 1, 0)
+  let backend = a:mode ==# 'files' && !empty(query) ? 'find' : VimLiteSearchBackend(a:mode)
+  if backend !=# 'fzf'
+    call s:Fallback(backend, query, literal)
     return
   endif
   if !filereadable(s:helper) || !filereadable(fnamemodify(s:helper, ':h') . '/search.awk')
@@ -575,8 +721,9 @@ function! s:Open(mode, ...) abort
     set ttimeout
     let &ttimeoutlen = min([30, state.ttimeoutlen < 0 ? &timeoutlen : state.ttimeoutlen])
     call mkdir(state.directory, '', 0700)
-    if a:0 && !empty(a:1)
-      call writefile(split(a:1, "\n", 1), state.directory . '/query', 'b')
+    if !empty(query)
+      let pattern = literal ? escape(query, '\.^$[]*+?{}()|') : query
+      call writefile(split(pattern, "\n", 1), state.directory . '/query', 'b')
     endif
     let [width, height] = s:Geometry()
     if a:mode ==# 'recent'
@@ -595,11 +742,16 @@ function! s:Open(mode, ...) abort
     if exists('*term_setapi')
       let options.term_api = ''
     endif
-    let state.buf = term_start([exepath('bash'), s:helper, 'run', a:mode,
+    let args = [VimLiteSearchBash(), s:helper, 'run', a:mode,
           \ state.directory, s:History(a:mode), s:Colors(),
           \ get(s:capabilities, state.capability_key, ''),
           \ get(s:finders, string([$PATH, getcwd()]), ''),
-          \ get(g:, 'vimrc_lite_search_highlight', 1) ? '1' : '0'], options)
+          \ get(g:, 'vimrc_lite_search_highlight', 1) ? '1' : '0']
+    if has('win32')
+      " 旧版终端会丢掉空参数；多层 Bash 命令中的路径统一用正斜线。
+      call map(args, 'empty(v:val) ? "-" : substitute(v:val, ''\\'', ''/'', ''g'')')
+    endif
+    let state.buf = term_start(args, options)
     if !state.buf
       throw 'could not start the search terminal'
     endif
@@ -615,8 +767,9 @@ function! s:Open(mode, ...) abort
   endtry
 endfunction
 
-command! VimFind call <SID>Open('files')
-command! VimSearch call <SID>Open('grep')
+command! -nargs=* VimFind call <SID>Open('files', <q-args>)
+command! -nargs=* VimSearch call <SID>Open('grep', <q-args>)
+command! VimSearchStop call <SID>StopGrep()
 command! VimRecent call <SID>Open('recent')
 command! VimSearchWord call <SID>Seed(0)
 command! VimSearchSelection call <SID>Seed(1)
@@ -649,5 +802,7 @@ augroup vimrc_lite_search
   autocmd!
   autocmd VimResized * call s:Resize()
   autocmd User VimrcLiteReload call s:Cleanup(s:active)
+  autocmd User VimrcLiteReload call s:StopGrep()
+  autocmd VimLeavePre * call s:StopGrep()
   autocmd VimLeavePre * call s:Cleanup(s:active)
 augroup END

@@ -25,6 +25,10 @@ VIM = shutil.which(os.environ.get('VIM_TEST_BINARY', 'vim'))
 if VIM is None:
     raise RuntimeError('Vim test executable not found; check VIM_TEST_BINARY or PATH')
 BASH = shutil.which("bash")
+ISOLATE_LSP = ("call extend(g:, {'vimrc_lite_lsp_pyright_cmd': ['/missing-vim-lite-pyright'], "
+               "'vimrc_lite_lsp_clangd_cmd': ['/missing-vim-lite-clangd'], "
+               "'vimrc_lite_lsp_rust_analyzer_cmd': [], 'vimrc_lite_lsp_marksman_cmd': [], "
+               "'vimrc_lite_lsp_taplo_cmd': []})")
 
 
 def quoted(value):
@@ -68,8 +72,7 @@ class VimSession(unittest.TestCase):
         command = [VIM, "-Nu", str(config or ROOT / ".vimrc"), "-i", "NONE", "-n", "-es", "-V1"]
         command += ["--cmd", "let g:vimrc_lite_osc52 = 0"]
         command += ["--cmd", "let g:vimrc_lite_clipboard_yank = 0"]
-        command += ["--cmd", "let g:vimrc_lite_lsp_pyright_cmd = ['/missing-vim-lite-pyright']",
-                    "--cmd", "let g:vimrc_lite_lsp_clangd_cmd = ['/missing-vim-lite-clangd']"]
+        command += ["--cmd", ISOLATE_LSP]
         for setting in before or []:
             command += ["--cmd", setting]
         result = subprocess.run(
@@ -109,8 +112,7 @@ class VimSession(unittest.TestCase):
         env = self.env.copy()
         env['TERM'] = 'xterm-256color'
         command = [VIM, '-Nu', str(config or ROOT / '.vimrc'), '-i', 'NONE', '-n',
-                   '--cmd', "let g:vimrc_lite_lsp_pyright_cmd = ['/missing-vim-lite-pyright']",
-                   '--cmd', "let g:vimrc_lite_lsp_clangd_cmd = ['/missing-vim-lite-clangd']",
+                   '--cmd', ISOLATE_LSP,
                    '--cmd', "let g:vimrc_lite_osc52 = 0",
                    '--cmd', "let g:vimrc_lite_clipboard_yank = 0",
                    '--cmd', f'autocmd VimEnter * call writefile([], {quoted(ready)})']
@@ -2616,15 +2618,17 @@ call call(function(search . 'CancelKey'), [])
 call assert_equal(original, bufnr('%'))
 ''')
 
-    def test_missing_dependencies_only_warn(self):
+    def test_missing_dependencies_use_builtin_search(self):
         self.vim(r'''
 let $PATH = '/nonexistent-vim-search-test'
-let original = bufnr('%')
-VimFind
-call assert_match('missing bash, fzf, gawk, fd/fdfind', execute('messages'))
-VimSearch
-call assert_match('rg (ripgrep)', execute('messages'))
-call assert_equal(original, bufnr('%'))
+let g:vimrc_lite_project_root = getcwd() . '/builtin'
+call mkdir(g:vimrc_lite_project_root)
+call writefile(['builtin_search_target'], 'builtin/example.txt')
+VimFind example.txt
+call assert_equal('example.txt', expand('%:t'))
+VimSearch builtin_search_target
+call assert_equal('qf', &filetype)
+call assert_equal(1, getqflist()[0].lnum)
 call assert_equal([], popup_list())
 ''')
 

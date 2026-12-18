@@ -308,13 +308,13 @@ for mode in ['n', 'x']
   endfor
 endfor
 VimKeys rename
-call assert_match('符号重命名', join(getline(1, '$'), "\n"))
+call assert_match('rename symbol', join(getline(1, '$'), "\n"))
 call assert_match('<Space>rn', join(getline(1, '$'), "\n"))
 call feedkeys('q', 'xt')
 call assert_equal(origin, win_getid())
 VimKeys language server
 call assert_match('<Space>ci', join(getline(1, '$'), "\n"))
-call assert_match('LSP 状态面板', join(getline(1, '$'), "\n"))
+call assert_match('language server info', join(getline(1, '$'), "\n"))
 call feedkeys('q', 'xt')
 VimHealth
 call assert_match('Project:', join(getline(1, '$'), "\n"))

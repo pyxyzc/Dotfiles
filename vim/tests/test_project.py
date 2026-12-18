@@ -7,7 +7,7 @@ class ProjectTests(VimSession):
     def test_health_observes_executable_and_path_changes(self):
         tools = self.work / 'tools space'
         tools.mkdir()
-        for name in ['fd', 'fzf', 'gawk']:
+        for name in ['bash', 'fd', 'fzf', 'gawk']:
             program = tools / name
             program.write_text('#!/bin/sh\nexit 0\n')
             program.chmod(0o644 if name == 'fd' else 0o755)
@@ -17,19 +17,19 @@ let $PATH = ''' + quoted(tools) + r'''
 VimHealth
 let text = join(getline(1, '$'), "\n")
 call assert_match('\[missing\] fd\n', text)
-call assert_match('File search: missing tools', text)
+call assert_match('File search: :find', text)
 close
 call setfperm(''' + quoted(tools / 'fd') + r''', 'rwxr-xr-x')
 VimHealth
 let text = join(getline(1, '$'), "\n")
 call assert_match('\[ok\] fd -> ' . escape($PATH, '\'), text)
-call assert_match('File search: tools available', text)
+call assert_match('File search: fd + fzf', text)
 close
 let $PATH = '/missing-vim-health-test'
 VimHealth
 let text = join(getline(1, '$'), "\n")
 call assert_match('\[missing\] fzf\n', text)
-call assert_match('File search: missing tools', text)
+call assert_match('File search: :find', text)
 close
 let $PATH = saved_path
 ''')
@@ -104,11 +104,11 @@ VimKeys <C-l>
 let rows = join(getline(1, '$'), "\n")
 call assert_match('\[buffer active\]', rows)
 call assert_match('\[global overridden\]', rows)
-call assert_match('右侧窗口', rows)
+call assert_match('focus right', rows)
 call assert_match('source=.*tree\|source=.*netrw', rows)
 call assert_match('source=.*\.vimrc:', rows)
 call feedkeys('q', 'xt')
 call assert_equal(tree, win_getid())
 VimKeys hidden
-call assert_match('显示隐藏文件', join(getline(1, '$'), "\n"))
+call assert_match('toggle hidden files', join(getline(1, '$'), "\n"))
 ''')

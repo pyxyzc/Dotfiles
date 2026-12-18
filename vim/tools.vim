@@ -25,87 +25,94 @@ function! s:KeyLabels() abort
     return
   endif
   let s:labels = {
-        \ 'VimFind': '查找文件 / find files',
-        \ 'VimSearch': '项目搜索 / project search',
-        \ 'VimSearchWord': '搜索当前单词 / search word',
-        \ 'VimSearchSelection': '搜索选区 / search selection',
-        \ 'VimRecent': '最近文件 / recent files',
-        \ 'VimPinToggle': '切换行级 pin / toggle pin',
-        \ 'VimPinClear': '清除当前行 pin / clear pin',
-        \ 'VimPinClearFile': '清除当前文件 pins / clear file pins',
-        \ 'VimPinClearProject': '清除当前项目 pins / clear project pins',
-        \ 'VimPinNext': '下一个 pin / next pin',
-        \ 'VimPinPrev': '上一个 pin / previous pin',
-        \ 'VimLspRename': '符号重命名 / rename',
-        \ 'VimLspCodeAction': '代码操作 / code action',
-        \ 'VimLspFormat': '格式化 / format',
-        \ 'VimLspSymbols': '函数与类列表 / symbols',
-        \ 'VimLspDiagnostics': '诊断开关 / diagnostics',
-        \ 'VimLspDiagnosticDetails': '当前行诊断详情 / diagnostic details',
-        \ 'VimLspDiagnosticList': '当前文件诊断列表 / diagnostic list',
-        \ 'VimLspDeclaration': '跳转声明 / declaration',
-        \ 'VimLspTypeDefinition': '跳转类型定义 / type definition',
-        \ 'VimLspImplementation': '选择实现 / implementation',
-        \ 'VimLspWorkspaceSymbols': '查询工作区符号 / workspace symbols',
-        \ 'VimLspSignature': '手动签名帮助 / signature help',
-        \ 'VimLspInfo': 'LSP 状态面板 / language server info',
-        \ 'VimTask': '运行项目任务 / run task',
-        \ 'VimTaskStop': '停止任务 / stop task',
-        \ 'VimTaskStatus': '任务状态 / task status',
-        \ 'VimTaskOutput': '任务输出 / task output',
-        \ 'VimTerminal': '新终端标签页 / new terminal',
-        \ 'VimTerminalToggle': '显示隐藏终端 / toggle terminal',
-        \ 'VimSessionSave': '保存会话 / save session',
-        \ 'VimSessionLoad': '恢复会话 / restore session',
-        \ 'VimHealth': '环境检查 / health',
-        \ 'VimKeys': '快捷键查询 / keys',
-        \ 'VimGit': '打开 LazyGit / git',
-        \ 'VimCopyPath': '复制文件路径 / copy path',
-        \ 'VimCopyContent': '复制全文 / copy content',
-        \ 'VimMarkdownRender': 'Markdown 阅读／源码 / reading view',
-        \ 'VimMarkdownOutline': 'Markdown 标题目录 / outline',
-        \ 'VimMarkdownTask': 'Markdown 任务 / task',
-        \ 'VimMarkdownTable': 'Markdown 对齐表格 / align table',
-        \ 'VimMarkdownInsert': 'Markdown 模板 / template',
-        \ 'VimMarkdownToc': 'Markdown 插入／更新目录 / TOC',
-        \ 'VimMarkdownLink': 'Markdown 打开链接 / follow link',
-        \ 'VimMarkdownFocus': 'Markdown 专注 / focus',
-        \ 'VimMarkdownFold': 'Markdown 章节折叠 / fold section',
-        \ 'VimMarkdownPreview': 'Markdown 离线预览 / offline preview',
-        \ 'VimMarkdownStop': 'Markdown 停止预览 / stop preview',
-        \ 'VimMarkdownHelp': 'Markdown 帮助 / help',
-        \ 'wall': '保存全部 / save all',
+        \ 'VimFind': 'find files',
+        \ 'VimSearch': 'search project',
+        \ 'VimSearchWord': 'search current word',
+        \ 'VimSearchSelection': 'search selection',
+        \ 'VimSwitchSourceHeader': 'switch source and header',
+        \ 'VimRecent': 'recent files',
+        \ 'VimPinToggle': 'toggle pin',
+        \ 'VimPinClear': 'clear pin',
+        \ 'VimPinClearFile': 'clear pins in file',
+        \ 'VimPinClearProject': 'clear pins in project',
+        \ 'VimPinNext': 'next pin',
+        \ 'VimPinPrev': 'previous pin',
+        \ 'VimLspRename': 'rename symbol',
+        \ 'VimLspCodeAction': 'code action',
+        \ 'VimLspFormat': 'format',
+        \ 'VimLspSymbols': 'document symbols',
+        \ 'VimLspDiagnostics': 'toggle diagnostics',
+        \ 'VimLspDiagnosticDetails': 'line diagnostics',
+        \ 'VimLspDiagnosticList': 'file diagnostics',
+        \ 'VimLspDeclaration': 'go to declaration',
+        \ 'VimLspTypeDefinition': 'go to type definition',
+        \ 'VimLspImplementation': 'go to implementation',
+        \ 'VimLspWorkspaceSymbols': 'workspace symbols',
+        \ 'VimLspSignature': 'signature help',
+        \ 'VimLspInfo': 'language server info',
+        \ 'VimTask': 'run project task',
+        \ 'VimTaskStop': 'stop task',
+        \ 'VimTaskStatus': 'task status',
+        \ 'VimTaskOutput': 'task output',
+        \ 'VimTerminal': 'new terminal',
+        \ 'VimTerminalToggle': 'toggle terminal',
+        \ 'VimSessionSave': 'save session',
+        \ 'VimSessionLoad': 'restore session',
+        \ 'VimHealth': 'health check',
+        \ 'VimKeys': 'show keymaps',
+        \ 'VimGit': 'open LazyGit',
+        \ 'VimCopyPath': 'copy file path',
+        \ 'VimCopyContent': 'copy file contents',
+        \ 'VimMarkdownRender': 'Markdown reading view',
+        \ 'VimMarkdownOutline': 'Markdown outline',
+        \ 'VimMarkdownTask': 'toggle Markdown task',
+        \ 'VimMarkdownTable': 'align Markdown table',
+        \ 'VimMarkdownInsert': 'insert Markdown template',
+        \ 'VimMarkdownToc': 'update Markdown table of contents',
+        \ 'VimMarkdownLink': 'follow Markdown link',
+        \ 'VimMarkdownFocus': 'toggle Markdown focus mode',
+        \ 'VimMarkdownFold': 'fold Markdown section',
+        \ 'VimMarkdownPreview': 'preview Markdown offline',
+        \ 'VimMarkdownStop': 'stop Markdown preview',
+        \ 'VimMarkdownHelp': 'Markdown help',
+        \ 'wall': 'save all',
         \ }
-  let s:key_labels = {'af': '函数整体 / entire function', 'if': '函数体 / function body',
-        \ 'ac': '类整体 / entire class', 'ic': '类体 / class body',
-        \ 'ab': '控制块整体 / entire block', 'ib': '控制块内容 / block body',
-        \ 'gd': '跳转定义 / definition', 'gr': '列出引用 / references',
-        \ 'K': '查看文档 / hover', 'gc': '切换注释 / comment motion',
-        \ 'gcc': '切换行注释 / comment line', '<C-W>': '关闭 buffer / close buffer',
-        \ 'H': '上一个 buffer / previous buffer', 'L': '下一个 buffer / next buffer',
-        \ '[c': '上一个 Git hunk / previous hunk', ']c': '下一个 Git hunk / next hunk',
-        \ '[q': '上一个 quickfix 结果 / previous result', ']q': '下一个 quickfix 结果 / next result',
-        \ '[d': '上一个诊断 / previous diagnostic', ']d': '下一个诊断 / next diagnostic',
-        \ '[h': '上一个 Markdown 标题 / previous heading',
-        \ ']h': '下一个 Markdown 标题 / next heading',
-        \ ' e': '开关文件树 / toggle tree', ' bn': '新建 buffer / new buffer',
-        \ ' bp': '选择 buffer / select buffer', ' bD': '清空 buffer 或选区 / clear',
-        \ ' bw': '去除行尾空白 / trim whitespace', ' fh': '清除搜索高亮 / clear search',
-        \ ' ca': '代码操作 / code action', ' cf': '格式化 / format',
-        \ ' xQ': 'Quickfix 列表 / quickfix list', ' xL': '位置列表 / location list',
-        \ ' v': '垂直分屏 / vertical split', ' q': '关闭窗口 / close window',
-        \ ' an': '新建标签页 / new tab', ' aN': '复制到新标签页 / duplicate tab',
-        \ ' ah': '标签页左移 / move tab left', ' al': '标签页右移 / move tab right',
-        \ ' ao': '只保留当前标签页 / close other tabs',
-        \ ' nh': '查看消息 / messages', 'q': '普通模式禁用宏录制；辅助窗口关闭 / close panel',
-        \ '<C-H>': '左侧窗口 / focus left', '<C-J>': '下方窗口 / focus down',
-        \ '<C-K>': '上方窗口 / focus up', '<C-L>': '右侧窗口 / focus right',
+  let s:key_labels = {'af': 'entire function', 'if': 'function body',
+        \ 'ac': 'entire class', 'ic': 'class body',
+        \ 'ab': 'entire block', 'ib': 'block body',
+        \ 'gd': 'go to definition', 'gr': 'show references',
+        \ 'K': 'show documentation', 'gc': 'toggle comment',
+        \ '[e': 'move lines up', ']e': 'move lines down',
+        \ '<M-Up>': 'move lines up', '<M-Down>': 'move lines down',
+        \ 'ys': 'surround motion', 'yss': 'surround line',
+        \ 'S': 'surround selection', 'cs': 'change surround',
+        \ 'ds': 'delete surround',
+        \ 'gcc': 'toggle line comment', '<C-W>': 'close buffer',
+        \ ' =': 'align by separator',
+        \ 'H': 'previous buffer', 'L': 'next buffer',
+        \ '[c': 'previous Git hunk', ']c': 'next Git hunk',
+        \ '[q': 'previous quickfix result', ']q': 'next quickfix result',
+        \ '[d': 'previous diagnostic', ']d': 'next diagnostic',
+        \ '[h': 'previous Markdown heading',
+        \ ']h': 'next Markdown heading',
+        \ ' e': 'toggle file tree', ' bn': 'new buffer',
+        \ ' bp': 'select buffer', ' bD': 'clear buffer or selection',
+        \ ' bw': 'trim whitespace', ' fh': 'clear search highlighting',
+        \ ' ca': 'code action', ' cf': 'format',
+        \ ' xQ': 'quickfix list', ' xL': 'location list',
+        \ ' v': 'vertical split', ' q': 'close window',
+        \ ' an': 'new tab', ' aN': 'duplicate tab',
+        \ ' ah': 'move tab left', ' al': 'move tab right',
+        \ ' ao': 'close other tabs',
+        \ ' nh': 'show messages', 'q': 'close panel (macro recording disabled)',
+        \ '<C-H>': 'focus left', '<C-J>': 'focus down',
+        \ '<C-K>': 'focus up', '<C-L>': 'focus right',
         \ }
-  let s:tree_labels = {'Create': '新建文件或目录 / create', 'Rename': '重命名 / rename',
-        \ 'Delete': '删除 / delete', 'Copy': '复制 / copy', 'Cut': '剪切 / cut',
-        \ 'Paste': '粘贴 / paste', 'YankName': '复制文件名 / copy name',
-        \ 'YankPath': '复制相对路径 / copy relative path', 'Refresh': '刷新文件树 / refresh',
-        \ 'Hidden': '显示隐藏文件 / hidden files', 'FocusRight': '右侧窗口 / focus right'}
+  let s:tree_labels = {'Create': 'create file or directory', 'Rename': 'rename',
+        \ 'Delete': 'delete', 'Copy': 'copy', 'Cut': 'cut',
+        \ 'Paste': 'paste', 'YankName': 'copy file name',
+        \ 'YankPath': 'copy relative path', 'Refresh': 'refresh tree',
+        \ 'Hidden': 'toggle hidden files', 'FocusRight': 'focus right'}
 endfunction
 
 function! s:KeyDescription(mapping) abort
@@ -115,7 +122,7 @@ function! s:KeyDescription(mapping) abort
   let description = get(s:key_labels, key, get(s:key_labels, a:mapping.lhs,
         \ get(s:labels, command, a:mapping.rhs)))
   if key =~# '^ [1-9]$'
-    let description = '切换 Buffer ' . key[1] . ' / Buffer ' . key[1]
+    let description = 'switch to buffer ' . key[1]
   endif
   if get(a:mapping, 'buffer', 0) && &filetype ==# 'netrw'
     let action = matchstr(a:mapping.rhs, '_\zs[A-Za-z]\+\ze'')')
@@ -170,13 +177,18 @@ function! s:Health() abort
   call add(lines, '')
   let programs = {}
   for name in ['bash', 'fd', 'fdfind', 'rg', 'fzf', 'gawk', 'lazygit']
-    let programs[name] = exepath(name)
+    let programs[name] = name ==# 'bash' && exists('*VimLiteSearchBash')
+          \ ? VimLiteSearchBash() : exepath(name)
     call add(lines, (empty(programs[name]) ? '[missing] ' : '[ok] ') . name
           \ . (empty(programs[name]) ? '' : ' -> ' . programs[name]))
   endfor
-  let finder = !empty(programs.fd) || !empty(programs.fdfind)
-  call add(lines, 'File search: ' . (finder && !empty(programs.fzf) && !empty(programs.gawk)
-        \ ? 'tools available' : 'missing tools (fd and fdfind are alternatives)'))
+  if exists('*VimLiteSearchBackend')
+    let backend = VimLiteSearchBackend('grep')
+    call add(lines, 'File search: ' . (VimLiteSearchBackend('files') ==# 'fzf'
+          \ ? 'fd + fzf' : ':find'))
+    call add(lines, 'Text search: ' . (backend ==# 'fzf' ? 'rg + fzf'
+          \ : backend ==# 'rg' ? 'rg + quickfix' : ':vimgrep'))
+  endif
   call add(lines, 'fzf compatibility: requires 0.29.0+; checked when search opens')
   call add(lines, 'Clipboard: ' . (get(g:, 'vimrc_lite_osc52',
         \ !empty($SSH_CONNECTION) || !empty($SSH_TTY)) ? 'OSC 52' : has('clipboard')

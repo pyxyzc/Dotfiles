@@ -5,46 +5,74 @@ function! s:Warn(message) abort
   echohl None
 endfunction
 
-function! s:Command(args) abort
-  return join(map(copy(a:args), 'shellescape(v:val)'), ' ')
+" Windows 直接传 argv，避免 cmd / PowerShell 的引号和重定向编码差异。
+function! s:Git(args, ...) abort
+  let args = ['git'] + a:args
+  if !has('win32') || !has('job')
+    let command = join(map(args, 'shellescape(v:val)'), ' ')
+    let output = a:0 ? system(command, bufnr('%')) : system(command)
+    return [v:shell_error, output]
+  endif
+  let output = tempname()
+  let input = tempname()
+  try
+    let options = {'in_io': 'null', 'out_io': 'file', 'out_name': output, 'err_io': 'null'}
+    if a:0
+      call writefile(getline(1, '$'), input, &endofline ? 'S' : 'bS')
+      let options.in_io = 'file'
+      let options.in_name = input
+    endif
+    let job = job_start(args, options)
+    let started = reltime()
+    while job_status(job) ==# 'run'
+      if str2nr(reltimestr(reltime(started))) >= 10
+        call job_stop(job)
+        return [-1, '']
+      endif
+      sleep 2m
+    endwhile
+    if job_status(job) ==# 'fail' || !filereadable(output)
+      return [-1, '']
+    endif
+    return [job_info(job).exitval, join(readfile(output, 'b'), "\n")]
+  finally
+    call delete(output)
+    if a:0
+      call delete(input)
+    endif
+  endtry
 endfunction
 
 function! s:PathWithoutTrailingSlash(path) abort
-  let path = fnamemodify(a:path, ':p')
-  return path ==# '/' ? path : substitute(path, '/$', '', '')
+  let path = VimLiteCleanPath(fnamemodify(a:path, ':p'))
+  return has('win32') ? substitute(path, '\\', '/', 'g') : path
 endfunction
 
 function! s:GitRoot(file) abort
-  let output = systemlist(s:Command(['git', '-C', fnamemodify(a:file, ':h'),
-        \ 'rev-parse', '--show-toplevel']))
-  if v:shell_error != 0 || empty(output)
+  let [status, output] = s:Git(['-C', fnamemodify(a:file, ':h'), 'rev-parse', '--show-toplevel'])
+  if status != 0 || empty(output)
     return ''
   endif
-  return s:PathWithoutTrailingSlash(output[0])
+  return s:PathWithoutTrailingSlash(substitute(output, '\r\?\n$', '', ''))
 endfunction
 
 function! s:RelativePath(root, file) abort
   let root = s:PathWithoutTrailingSlash(a:root)
   let file = s:PathWithoutTrailingSlash(a:file)
-  if root ==# '/'
-    return strpart(file, 1)
-  endif
-  if stridx(file, root . '/') != 0
+  let prefix = root =~# '/$' ? root : root . '/'
+  let actual = strpart(file, 0, strlen(prefix))
+  if has('win32') ? actual !=? prefix : actual !=# prefix
     return ''
   endif
-  return strpart(file, strlen(root) + 1)
+  return strpart(file, strlen(prefix))
 endfunction
 
 function! s:IsTracked(root, relative) abort
-  call systemlist(s:Command(['git', '-C', a:root, 'ls-files', '--error-unmatch',
-        \ '--', a:relative]))
-  return v:shell_error == 0
+  return s:Git(['-C', a:root, 'ls-files', '--error-unmatch', '--', a:relative])[0] == 0
 endfunction
 
 function! s:IsIgnored(root, relative) abort
-  call systemlist(s:Command(['git', '-C', a:root, 'check-ignore', '-q', '--no-index',
-        \ '--', a:relative]))
-  return v:shell_error == 0
+  return s:Git(['-C', a:root, 'check-ignore', '-q', '--no-index', '--', a:relative])[0] == 0
 endfunction
 
 function! s:HasBufferText() abort
@@ -59,8 +87,7 @@ function! s:UntrackedHunks() abort
 endfunction
 
 function! s:IndexHunks(root, relative, blob) abort
-  let index = system(s:Command(['git', '-C', a:root, 'show', a:blob]))
-  let index_status = v:shell_error
+  let [index_status, index] = s:Git(['-C', a:root, 'show', a:blob])
   if index_status != 0
     call s:Warn('could not read the Git index for ' . a:relative)
     return v:null
@@ -70,21 +97,18 @@ function! s:IndexHunks(root, relative, blob) abort
   try
     " 临时差异输入无需 fsync；真实文件保存仍保留 Vim 默认的持久化行为。
     call writefile(split(index, "\n", 1), index_file, 'bS')
-    let output = systemlist(s:Command(['git', 'diff', '--no-index', '--no-ext-diff',
-          \ '--unified=0', '--no-color', '--no-renames', '--', index_file, '-']), bufnr('%'))
-    let diff_status = v:shell_error
-  catch
+    let [diff_status, output] = s:Git(['diff', '--no-index', '--no-ext-diff',
+          \ '--unified=0', '--no-color', '--no-renames', '--', index_file, '-'], 1)
+  finally
     call delete(index_file)
-    throw v:exception
   endtry
-  call delete(index_file)
-  if diff_status > 1
+  if diff_status < 0 || diff_status > 1
     call s:Warn('could not compare the current buffer with the Git index')
     return v:null
   endif
 
   let hunks = []
-  for line in output
+  for line in split(output, "\n")
     let parts = matchlist(line,
           \ '^@@ -\d\+\%([,]\d\+\)\? +\(\d\+\)\%([,]\(\d\+\)\)\? @@')
     if empty(parts)
@@ -119,12 +143,12 @@ function! s:Hunks() abort
     return []
   endif
   " 每次读取真实 index 对象 ID；同一秒内的 git add、切分支也立即使缓存失效。
-  let output = systemlist(s:Command(['git', '-C', root, 'rev-parse', '--verify',
-        \ ':' . relative]))
-  if !v:shell_error && !empty(output)
-    let key = [file, b:changedtick, output[0], &endofline, &fileformat, &encoding]
+  let [status, output] = s:Git(['-C', root, 'rev-parse', '--verify', ':' . relative])
+  if !status && !empty(output)
+    let blob = matchstr(output, '^\x\+')
+    let key = [file, b:changedtick, blob, &endofline, &fileformat, &encoding]
     if get(b:, 'vimrc_lite_hunk_key', []) !=# key
-      let hunks = s:IndexHunks(root, relative, output[0])
+      let hunks = s:IndexHunks(root, relative, blob)
       if type(hunks) != type([])
         return []
       endif
