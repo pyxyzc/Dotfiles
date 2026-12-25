@@ -29,10 +29,12 @@ jobs:
           source tools/versions.conf
           if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "$release"; fi
           python3 tests/run.py --suite tools
-      - name: Build static tools and exercise Vim search
+      - name: Build and test both installation paths
         run: |
           bash tools/build.sh
+          bash tools/package.sh
           bash tools/tests/smoke.sh
+          bash tools/tests/smoke.sh "tools/dist/dotfiles-linux-${{ matrix.arch }}.sh"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.arch }}
@@ -58,9 +60,11 @@ jobs:
           (cd x86_64 && sha256sum -c SHA256SUMS)
           (cd arm64 && sha256sum -c SHA256SUMS)
           cp x86_64/tools-linux-x86_64.tar.gz arm64/tools-linux-arm64.tar.gz .
-          cp x86_64/gawk-*.tar.xz x86_64/musl-*.tar.gz .
-          sha256sum tools-linux-*.tar.gz gawk-*.tar.xz musl-*.tar.gz > SHA256SUMS
+          cp x86_64/dotfiles-linux-x86_64.sh arm64/dotfiles-linux-arm64.sh .
+          cp x86_64/gawk-*.tar.xz x86_64/musl-*.tar.gz x86_64/bash-*.tar.gz .
+          files=(dotfiles-linux-*.sh tools-linux-*.tar.gz gawk-*.tar.xz musl-*.tar.gz bash-*.tar.gz)
+          sha256sum "${files[@]}" > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Linux tools · $GITHUB_REF_NAME" \
-            --notes '在 Dotfiles 根目录运行 `bash install.sh`。离线使用时，下载对应架构的 tools-linux 压缩包和 SHA256SUMS 到同一目录，再运行 `bash install.sh --offline 目录`。两个架构均包含 fd、rg、fzf、gawk、lazygit、bat 和 jq，x86_64 另含 delta。gawk 和 musl 源码附件仅供重新构建。' \
-            SHA256SUMS tools-linux-*.tar.gz gawk-*.tar.xz musl-*.tar.gz
+            --notes '新容器只需下载对应架构的 dotfiles-linux-*.sh，运行 `sh dotfiles-linux-x86_64.sh` 或 `sh dotfiles-linux-arm64.sh`。离线安装 Vim、tmux、Bash 和命令行工具，同步用户 Vim、tmux 配置与插件，并更新 ~/.bashrc 和 ~/.profile 中的 PATH。已有仓库可运行 `bash install.sh --full`。tools-linux 压缩包供仓库安装器使用，源码附件仅供重新构建。' \
+            SHA256SUMS "${files[@]}"

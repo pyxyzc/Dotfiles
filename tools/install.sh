@@ -32,9 +32,18 @@ done
 matches_version() {
     local program=$1 path=$2 output
     [[ -f $path && -x $path ]] || return 1
+    if [[ $program == tmux ]]; then
+        output=$("$path" -V 2>/dev/null) && [[ $output == "tmux $tmux" ]]
+        return
+    fi
     output=$("$path" --version 2>/dev/null) || return 1
+    if [[ $program == vim ]]; then
+        [[ $output == "VIM - Vi IMproved ${vim%.*} "* && $output == *"Included patches: 1-${vim##*.}"$'\n'* ]]
+        return
+    fi
     output=${output%%$'\n'*}
     case "$program" in
+        bash) [[ $output == "GNU bash, version $bash."* ]] ;;
         gawk) [[ $output == "GNU Awk $gawk" || $output == "GNU Awk $gawk,"* ]] ;;
         fzf) [[ $output == "$fzf" || $output == "$fzf "* ]] ;;
         lazygit) [[ $output == *"version=$lazygit,"* ]] ;;
@@ -44,13 +53,29 @@ matches_version() {
     esac
 }
 
+runtime_ready() {
+    local dir=$1
+    [[ -d $dir && ! -L $dir && -x $dir/vim && -x $dir/tmux &&
+        -s $dir/runtime/doc/tags && -s $dir/runtime/syntax/vim.vim &&
+        -s $dir/terminfo/s/screen-256color && -s $dir/terminfo/x/xterm-256color &&
+        -x $dir/plugins/tpm/tpm && -x $dir/plugins/tmux-sensible/sensible.tmux &&
+        -x $dir/plugins/tmux-resurrect/resurrect.tmux &&
+        -x $dir/plugins/tokyo-night-tmux/tokyo-night.tmux ]]
+}
+
 mkdir -p -- "$bin_dir"
 bin_dir=$(cd -- "$bin_dir" && pwd)
 pending=()
+runtime="$bin_dir/$runtime_dir"
+refresh=0
+if ! runtime_ready "$runtime"; then refresh=1; fi
 for name in "${programs[@]}"; do
     path="$bin_dir/$name"
     [[ ! -d $path ]] || die "目标被目录占用：$path"
-    if ! matches_version "$name" "$path"; then pending+=("$name"); fi
+    if [[ $refresh == 1 && ( $name == vim || $name == tmux ) ]] || ! matches_version "$name" "$path"; then
+        pending+=("$name")
+        if [[ $name == vim || $name == tmux ]]; then refresh=1; fi
+    fi
 done
 
 if (( ${#pending[@]} )); then
@@ -69,7 +94,8 @@ if (( ${#pending[@]} )); then
         download "$url/$asset" "$stage/$asset"
     fi
     verify "$stage/$asset" "$manifest"
-    tar -xzf "$stage/$asset" -C "$stage" "${pending[@]/#/bin/}"
+    tar -xzf "$stage/$asset" -C "$stage" bin
+    runtime_ready "$stage/bin/$runtime_dir" || die 'Vim、terminfo 或 tmux 插件不完整'
 
     # Check every new executable before replacing any existing command.
     for name in "${pending[@]}"; do
@@ -79,6 +105,17 @@ if (( ${#pending[@]} )); then
         matches_version "$name" "$path" || die "$name 版本不符或无法运行，请检查架构和目录执行权限"
     done
     backup=''
+    if (( refresh )); then
+        if [[ -e $runtime || -L $runtime ]]; then
+            backup=$(mktemp -d "$bin_dir/.tools-backup.XXXXXX")
+            printf '原有运行时备份到 %s\n' "$backup"
+            mv -T -- "$runtime" "$backup/$runtime_dir"
+        fi
+        if ! mv -T -- "$stage/bin/$runtime_dir" "$runtime"; then
+            if [[ -n $backup ]]; then mv -T -- "$backup/$runtime_dir" "$runtime"; fi
+            die '无法安装 Vim 和 tmux 运行时'
+        fi
+    fi
     for name in "${pending[@]}"; do
         path="$bin_dir/$name"
         if [[ -e $path || -L $path ]]; then

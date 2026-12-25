@@ -15,18 +15,18 @@ Vim 配置自带 LSP 客户端，tmux 通过 TPM 管理插件。
 
 ### Linux
 
-新容器可在仓库根目录一次装好 `fd`、`rg`、`fzf`、`gawk`、`lazygit`、`bat`、`jq`。
-x86_64 另含 `delta`。默认装到 `~/.local/bin`，无需 apt 或 sudo。
+新容器可从 [GitHub Releases](https://github.com/pyxyzc/Dotfiles/releases/latest)
+下载一个对应架构的安装包，复制到容器后离线运行。无需预装 Git、Bash、Vim 或 tmux。
 
-```bash
-bash install.sh
-export PATH="$HOME/.local/bin:$PATH"
+```sh
+sh dotfiles-linux-x86_64.sh  # ARM64 用 sh dotfiles-linux-arm64.sh
 ```
 
-已有 Vim 时，安装命令加 `--with-vim` 可一并同步 Vim 配置。内网可提前把
-[Release](https://github.com/pyxyzc/Dotfiles/releases) 的对应架构压缩包和
-`SHA256SUMS` 放在同一目录，执行 `bash install.sh --offline /path/to/cache`。
-[工具包说明](tools/README.md) 包含共享目录用法和构建步骤。
+已有仓库、Bash 和 curl 时，运行 `bash install.sh --full` 效果相同。
+安装到 `~/.local/bin`，包括 Vim、tmux、Bash、fd、rg、fzf、gawk、lazygit、bat、jq，
+x86_64 另含 delta。完整安装会同步 Vim 和 tmux 配置、补齐 tmux 插件并更新
+`~/.bashrc` 和 `~/.profile` 中的 PATH。当前终端可执行 `export PATH="$HOME/.local/bin:$PATH"`。
+只装程序可运行 `bash install.sh`。[工具包说明](tools/README.md) 包含离线和共享目录用法。
 
 #### 单独安装配置或 LazyGit
 

@@ -78,19 +78,25 @@ tar xJf "gawk-$gawk.tar.xz"
 )
 cp "musl-$musl/COPYRIGHT" licenses/musl-COPYRIGHT
 cp "gawk-$gawk/COPYING" licenses/gawk-COPYING
+# shellcheck source=tools/build-editors.sh
+source "$here/build-editors.sh"
 
 for program in "${programs[@]}"; do
     chmod 755 "bin/$program"
-    headers=$(readelf -l -d "bin/$program")
+    elf="bin/$program"
+    if [[ $program == vim || $program == tmux ]]; then elf="bin/$runtime_dir/$program"; fi
+    headers=$(readelf -l -d "$elf")
     [[ $headers != *INTERP* && $headers != *'(NEEDED)'* ]] ||
         die "$program 依赖系统动态库"
-    "bin/$program" --version
+    if [[ $program == tmux ]]; then bin/tmux -V; else "bin/$program" --version; fi
 done
 
-cp "$here/versions.conf" "$here/sources.sha256" "$here/build.sh" "$here/common.sh" ./
+recipe=(versions.conf sources.sha256 build.sh common.sh build-editors.sh launcher.sh)
+cp "${recipe[@]/#/$here/}" ./
 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf - \
-    bin licenses versions.conf sources.sha256 build.sh common.sh | gzip -n > "$asset"
+    bin licenses "${recipe[@]}" | gzip -n > "$asset"
 # Publish the corresponding source archives alongside the binaries.
-cp "$asset" "gawk-$gawk.tar.xz" "musl-$musl.tar.gz" "$out/"
-sha256sum "$asset" "gawk-$gawk.tar.xz" "musl-$musl.tar.gz" > "$out/SHA256SUMS"
+artifacts=("$asset" "gawk-$gawk.tar.xz" "musl-$musl.tar.gz" "bash-$bash.tar.gz")
+cp "${artifacts[@]}" "$out/"
+sha256sum "${artifacts[@]}" > "$out/SHA256SUMS"
 printf '已构建：%s/%s\n' "$out" "$asset"

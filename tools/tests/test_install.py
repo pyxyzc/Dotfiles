@@ -23,6 +23,10 @@ OUTPUT = {
     "bat": "bat " + VERSIONS["bat"],
     "jq": "jq-" + VERSIONS["jq"],
     "delta": "delta " + VERSIONS["delta"],
+    "bash": "GNU bash, version " + VERSIONS["bash"] + ".0(1)-release",
+    "vim": "VIM - Vi IMproved {} (test)\nIncluded patches: 1-{}\nTest".format(
+        *VERSIONS["vim"].rsplit(".", 1)),
+    "tmux": "tmux " + VERSIONS["tmux"],
 }
 
 
@@ -49,15 +53,27 @@ class ToolsInstallTests(unittest.TestCase):
         for command in ("curl", "wget", "sudo", "apt", "apt-get"):
             executable(self.shims / command, 'echo "$0" >> "$LOG"; exit 1')
 
-    def bundle(self, arch="x86_64", wrong=None):
+    def bundle(self, arch="x86_64", wrong=None, incomplete=False):
         asset = self.work / f"tools-linux-{arch}.tar.gz"
         with tarfile.open(asset, "w:gz") as archive:
             for name, version in OUTPUT.items():
                 if arch == "arm64" and name == "delta":
                     continue
                 path = self.work / name
-                executable(path, "exit 1" if name == wrong else f"echo '{version}'")
+                flag = "-V" if name == "tmux" else "--version"
+                executable(path, "exit 1" if name == wrong else
+                           f'''[ "$1" = "{flag}" ] || exit 2
+echo '{version}' ''')
                 archive.add(path, "bin/" + name)
+            runtime = f"bin/.dotfiles-{VERSIONS['release']}-{arch}"
+            for name in ["vim", "tmux", "runtime/doc/tags", "runtime/syntax/vim.vim",
+                         "terminfo/s/screen-256color", "terminfo/x/xterm-256color",
+                         "plugins/tpm/tpm", "plugins/tmux-sensible/sensible.tmux",
+                         "plugins/tmux-resurrect/resurrect.tmux",
+                         "plugins/tokyo-night-tmux/tokyo-night.tmux"]:
+                if incomplete and name == "runtime/doc/tags":
+                    continue
+                archive.add(self.work / "vim", runtime + "/" + name)
         digest = hashlib.sha256(asset.read_bytes()).hexdigest()
         (self.work / "SHA256SUMS").write_text(f"{digest}  {asset.name}\n")
         return asset
@@ -96,8 +112,19 @@ class ToolsInstallTests(unittest.TestCase):
         self.install("--offline", self.work, success=False)
         self.bundle(wrong="gawk")
         self.install("--offline", self.work, success=False)
+        self.bundle(incomplete=True)
+        self.install("--offline", self.work, success=False)
         self.assertEqual(old.read_text(), "old")
         self.assertEqual(list(self.dest.iterdir()), [old])
+        self.assertFalse(self.log.exists())
+
+    def test_runtime_repair(self):
+        self.bundle()
+        self.install("--offline", self.work)
+        tags = next(self.dest.glob(".dotfiles-*/runtime/doc/tags"))
+        tags.unlink()
+        self.install("--offline", self.work)
+        self.assertTrue(tags.exists())
         self.assertFalse(self.log.exists())
 
     def test_arm64_and_unsupported_machine(self):

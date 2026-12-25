@@ -6,3 +6,5 @@
 /vim/vim-install.sh text eol=lf
 /vim/search.sh text eol=lf
 /vim/search*.awk text eol=lf
+/tmux/tmux-install.sh text eol=lf
+/tmux/.tmux.conf text eol=lf
