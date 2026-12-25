@@ -154,6 +154,9 @@ if (( ! config_only )); then
     command -v gawk >/dev/null 2>&1 || missing_search+=(gawk)
     if (( ${#missing_search[@]} )); then
         printf '交互搜索缺少 %s，将按可用工具使用简化搜索。\n' "${missing_search[*]}"
+        if [[ -f "$script_dir/../tools/install.sh" ]]; then
+            printf '可在仓库根目录运行 bash tools/install.sh，离线安装加 --offline DIR。\n'
+        fi
         printf 'Debian/Ubuntu 示例：sudo apt install fd-find ripgrep fzf gawk\n'
     fi
     missing_lsp=()

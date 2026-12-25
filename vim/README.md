@@ -147,8 +147,10 @@ bash ~/Dotfiles/vim/vim-clean.sh
 流式结果处理需要 GNU awk（`gawk`），预览使用 head/tail/od。
 选择 gawk 是为了让 NUL 分隔的稀疏结果立即送达；mawk 的输入缓冲可能等到扫描结束。
 fzf 以 **0.29.0 及以上版本**为兼容基线；Vim 需要 `+terminal` 和 `+timers`。
-安装脚本只提示缺失的搜索工具，不会安装或下载它们；`--config-only` 不检查依赖。
-请自行安装，例如 Debian/Ubuntu：
+`vim-install.sh` 只提示缺失的搜索工具，`--config-only` 不检查依赖。
+Linux x86_64 和 ARM64 可在仓库根目录执行 `bash tools/install.sh`，再将
+`~/.local/bin` 加入 `PATH`。内网用法见[离线工具包](../tools/README.md)。
+也可通过系统软件源安装，例如 Debian/Ubuntu：
 
 ```bash
 sudo apt install fd-find ripgrep fzf gawk

@@ -1,0 +1,8 @@
+/install.sh text eol=lf
+/tools/*.sh text eol=lf
+/tools/*.conf text eol=lf
+/tools/*.sha256 text eol=lf
+/tools/tests/*.sh text eol=lf
+/vim/vim-install.sh text eol=lf
+/vim/search.sh text eol=lf
+/vim/search*.awk text eol=lf

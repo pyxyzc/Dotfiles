@@ -5,6 +5,7 @@ Vim 配置自带 LSP 客户端，tmux 通过 TPM 管理插件。
 
 | 目录 | 内容 | 安装入口 |
 | --- | --- | --- |
+| `tools/` | Linux 静态工具包，支持离线安装和共享目录 | [`bash install.sh`](tools/README.md) |
 | `vim/` | 离线极简 Vim 8/9 配置（Python、C/C++），随配置保存主题与固定版本 LSP 客户端 | Linux：`bash vim/vim-install.sh`；Windows：[`vim-install.ps1`](vim/vim-install.ps1) |
 | `tmux/` | tmux 配置、TokyoNight 状态栏与 TPM 插件 | Linux：`bash tmux/tmux-install.sh`；Windows：[`tmux-install.ps1`](tmux/tmux-install.ps1) |
 | `lazygit/` | 固定版本的 LazyGit 二进制 | `bash lazygit/lazygit-install.sh` |
@@ -13,6 +14,21 @@ Vim 配置自带 LSP 客户端，tmux 通过 TPM 管理插件。
 ## 安装
 
 ### Linux
+
+新容器可在仓库根目录一次装好 `fd`、`rg`、`fzf`、`gawk`、`lazygit`、`bat`、`jq`。
+x86_64 另含 `delta`。默认装到 `~/.local/bin`，无需 apt 或 sudo。
+
+```bash
+bash install.sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+已有 Vim 时，安装命令加 `--with-vim` 可一并同步 Vim 配置。内网可提前把
+[Release](https://github.com/pyxyzc/Dotfiles/releases) 的对应架构压缩包和
+`SHA256SUMS` 放在同一目录，执行 `bash install.sh --offline /path/to/cache`。
+[工具包说明](tools/README.md) 包含共享目录用法和构建步骤。
+
+#### 单独安装配置或 LazyGit
 
 以目标用户身份运行对应脚本，不要用 `sudo` 执行整个脚本（只有系统软件安装会按需
 调用 `sudo`）。这三个安装脚本都支持 `--help`；`vim-install.sh` 与 `tmux-install.sh`
@@ -99,6 +115,7 @@ git `http.sslVerify false`）。这会使 HTTPS 连接不再验证服务器身�
 python3 vim/tests/test_vim.py          # Vim 配置、LSP 与 vim-install
 python3 tests/run.py --suite tmux      # Linux 下测试 tmux 安装脚本
 python3 tests/run.py --suite lazygit   # Linux 下测试 lazygit 安装脚本
+python3 tests/run.py --suite tools     # Linux 下测试工具包安装脚本
 python3 vim/tests/test_vim_style.py    # Vimscript 代码风格
 python3 vim/tests/test_lsp.py          # 仅 LSP（已包含在 test_vim.py 中）
 ```

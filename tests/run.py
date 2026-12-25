@@ -11,12 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--suite', choices=['all', 'vim', 'tmux', 'lazygit'], default='all')
+    available = ['vim', 'tmux', 'lazygit', 'tools']
+    parser.add_argument('--suite', choices=['all', *available], default='all')
     parser.add_argument('test', nargs='*', help='Optional unittest names within one suite')
     args = parser.parse_args()
     if args.test and args.suite == 'all':
         parser.error('Select one --suite when specifying test names')
-    suites = ['vim', 'tmux', 'lazygit'] if args.suite == 'all' else [args.suite]
+    suites = available if args.suite == 'all' else [args.suite]
     failed = []
     for suite in suites:
         print(f'Running {suite} tests', flush=True)

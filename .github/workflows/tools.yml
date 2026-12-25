@@ -1,0 +1,66 @@
+name: Linux tools
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['tools-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release and installer
+        run: |
+          source tools/versions.conf
+          if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "$release"; fi
+          python3 tests/run.py --suite tools
+      - name: Build static tools and exercise Vim search
+        run: |
+          bash tools/build.sh
+          bash tools/tests/smoke.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.arch }}
+          path: tools/dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/tools-v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+      - name: Publish verified archives and corresponding sources
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd x86_64 && sha256sum -c SHA256SUMS)
+          (cd arm64 && sha256sum -c SHA256SUMS)
+          cp x86_64/tools-linux-x86_64.tar.gz arm64/tools-linux-arm64.tar.gz .
+          cp x86_64/gawk-*.tar.xz x86_64/musl-*.tar.gz .
+          sha256sum tools-linux-*.tar.gz gawk-*.tar.xz musl-*.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Linux tools · $GITHUB_REF_NAME" \
+            --notes '在 Dotfiles 根目录运行 `bash install.sh`。离线使用时，下载对应架构的 tools-linux 压缩包和 SHA256SUMS 到同一目录，再运行 `bash install.sh --offline 目录`。两个架构均包含 fd、rg、fzf、gawk、lazygit、bat 和 jq，x86_64 另含 delta。gawk 和 musl 源码附件仅供重新构建。' \
+            SHA256SUMS tools-linux-*.tar.gz gawk-*.tar.xz musl-*.tar.gz
