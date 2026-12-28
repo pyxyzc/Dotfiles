@@ -107,6 +107,13 @@ set splitbelow splitright
 set backspace=indent,eol,start
 " 终端转义序列独立计时；Esc 不再等待默认的一秒，组合映射仍保留完整输入时间。
 set ttimeout ttimeoutlen=30
+" screen/tmux 把 Alt+字母编码为 Esc 加字母。使用终端键码，保留普通映射的等待时间。
+if !empty($TMUX) && !has('nvim') && !has('gui_running') && &term =~# '^\%(screen\|tmux\)'
+  for s:meta in ['h', 'j', 'k', 'l', 'i', 'o']
+    execute "set <M-" . s:meta . ">=\e" . s:meta
+  endfor
+  unlet s:meta
+endif
 set expandtab tabstop=4 softtabstop=4 shiftwidth=4
 set incsearch hlsearch ignorecase smartcase
 set wildmenu wildmode=longest:full,full

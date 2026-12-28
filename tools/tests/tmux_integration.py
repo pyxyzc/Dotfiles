@@ -69,6 +69,11 @@ def exercise(work):
         assert current("#{pane_current_path}") == str(project)
         wait(lambda: current("#{pane_current_command}") == "vim", "Vim startup")
         pane = current("#{pane_id}")
+        tm("send-keys", ":edit first.txt", "Enter", ":edit second.txt", "Enter")
+        wait(lambda: "second.txt" in tm("capture-pane", "-p"), "Vim buffers")
+        for key, name in [(b"o", "first.txt"), (b"i", "second.txt")]:
+            send(b"\x1b" + key + b":echo 'active-' . expand('%:t')\r")
+            wait(lambda: "active-" + name in tm("capture-pane", "-p"), "Alt buffer navigation")
         tm("send-keys", ":vsplit", "Enter", ":wincmd h", "Enter")
         send(b"\x01|")
         wait(lambda: current("#{window_panes}") == "2", "horizontal split")
@@ -80,6 +85,9 @@ def exercise(work):
         tm("send-keys", "-t", pane, ":echo 'focus' . winnr()", "Enter")
         wait(lambda: "focus2" in tm("capture-pane", "-pt", pane), "Vim navigation")
         assert current("#{pane_id}") == pane
+        for key, index in [(b"h", "1"), (b"l", "2")]:
+            send(b"\x1b" + key + b":echo 'split-' . winnr()\r")
+            wait(lambda: "split-" + index in tm("capture-pane", "-p"), "Alt inside Vim")
         send(b"\x0c")
         wait(lambda: current("#{pane_id}") != pane, "Vim to tmux")
         send(b"\x08")
@@ -97,6 +105,12 @@ def exercise(work):
         wait(lambda: b"Close pane" in output, "confirm close")
         send(b"y")
         wait(lambda: current("#{window_panes}") == "2", "only close active pane")
+        tm("select-pane", "-t", pane)
+        tm("send-keys", ":inoremap <buffer> <C-l> completeOK", "Enter")
+        send(b"i\x0c")
+        wait(lambda: "completeOK" in tm("capture-pane", "-pt", pane), "insert mode key")
+        assert current("#{pane_id}") == pane
+        tm("send-keys", "-t", pane, "Escape")
         tm("select-window", "-t", ":2")
         tm("send-keys", "echo 'some file.c:2:3: token42'", "Enter")
         wait(lambda: "\nsome file.c:2:3: token42" in tm("capture-pane", "-p"), "output")

@@ -45,6 +45,20 @@ export TMUX_RESURRECT_DIR="/data/my-private-dir/tmux/resurrect"
 对于 `src/main.c:42:7: error ...` 这样的行，按 `Ctrl+e` 会新建 `Error` 窗口，
 用 Vim 打开第 42 行。文件路径必须从行首开始，支持绝对路径和基于当前窗格目录的相对路径。
 
+## 编辑器里的按键归属
+
+- tmux 占用 `Ctrl+a` 作为前缀。在 Vim 或 Neovim 中连续按两次 `Ctrl+a`，可给光标下的数字加一。
+  `Ctrl+s` 直接交给编辑器，保存 tmux 布局需要先按前缀键。
+- tmux 全局使用 `Alt+p`、`Alt+t`、`Alt+w` 和 `Alt+1`～`Alt+9`。切换 Vim 文件可以用
+  `空格+数字` 或 `Alt+o/i`，只在 Vim 内切分屏可以用 `Alt+h/j/k/l`。
+- 前台为 Vim、Neovim 或 fzf 时，tmux 把 `Ctrl+h/j/k/l` 交给前台程序。编辑器可以在补全列表、
+  搜索窗口和内置终端中另行使用这些键。想直接切换 tmux 窗格，可用前缀键再按 `h/j/k/l`。
+- 单文件包只配置 Vim。Neovim 需要自己的跨窗格导航映射。如果已经使用
+  `vim-tmux-navigator` 并自行绑定了四个 `TmuxNavigate*` 命令，在插件加载前设置
+  `vim.g.tmux_navigator_no_mappings = 1` 可避免插件覆盖终端模式按键和普通模式的 `Ctrl+\`。
+  使用 `<Cmd>TmuxNavigateLeft<CR>` 这类映射时不要在 `<Cmd>` 后加 `<C-U>`。
+  可在首次导航前后分别运行 `:verbose nmap <C-\>` 和 `:verbose tmap <C-j>` 检查映射来源。
+
 ## 保存和恢复
 
 启用 tmux-resurrect 后，每 15 分钟和客户端断开时自动保存布局。
