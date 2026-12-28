@@ -5,6 +5,27 @@
 单独运行 `bash tmux/tmux-install.sh --config-only` 只会复制 tmux 配置和辅助脚本，
 需要自行准备 tmux、Bash、fzf、Vim 和插件。
 
+## SSH 连接后图标和中文变成下划线
+
+在受影响的 tmux 会话中运行以下命令，记下会话名和对应客户端的 UTF-8 标志。
+
+```sh
+tmux display-message -p '#S'
+tmux list-clients -F '#{client_tty} session=#{client_session} utf8=#{client_utf8}'
+```
+
+如果显示 `utf8=0`，按 `Ctrl+a` 再按 `d`，回到 SSH 登录的 shell。用原会话名替换
+下面的 `dev` 并重新连接。原有任务会继续运行。
+
+```sh
+~/.local/bin/tmux -u attach -t dev
+```
+
+从 `tools-v1.2.2` 起，离线包的 tmux 启动器默认加 `-u`，即使服务器未设置语言环境或
+`LC_ALL=C` 也会按 UTF-8 输出。升级后已有客户端仍需断开重连，重载配置无法改变客户端的编码。
+若 `utf8=1` 且中文正常，只有图标显示为方框，请检查本地 SSH 客户端实际使用的字体。
+Windows Terminal 可在当前配置文件的外观设置中选择 `JetBrainsMono Nerd Font`。
+
 ## 切换项目
 
 例如，代码在 `/data/src/alpha` 和 `/work/beta`，可在首次启动 tmux 服务前设置

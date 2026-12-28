@@ -23,8 +23,9 @@ def exercise(work):
                TMUX_PROJECT_ROOTS=str(root), TMUX_RESURRECT_DIR=str(saved))
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 36, 120, 0, 0))
+    # A minimal container or SSH login may not advertise a UTF-8 locale.
     client = subprocess.Popen(base + ["new-session", "-s", "base", "-c", str(work)],
-                              stdin=slave, stdout=slave, stderr=slave, env=env)
+                              stdin=slave, stdout=slave, stderr=slave, env=dict(env, LC_ALL="C"))
     output = bytearray()
 
     def tm(*args):
@@ -61,6 +62,12 @@ def exercise(work):
 
     try:
         wait(lambda: "popup projects" in tm("list-keys", "-T", "root", "M-p"), "startup")
+        assert tm("list-clients", "-F", "#{client_utf8}") == "1", "non-UTF-8 tmux client"
+        # Capture what reaches the terminal. capture-pane still has the original
+        # glyphs even when the client substitutes underscores on output.
+        sample = "中文\U000f0902\ue795"
+        tm("display-message", sample)
+        wait(lambda: sample.encode("utf-8") in output, "Chinese text and Tokyo Night icons")
         tm("source-file", str(Path.home() / ".tmux.conf"))
         assert tm("show-options", "-gv", "@dotfiles-save-timer") == "1"
         popup(b"\x1bp", b"Project", b"demo\r")
@@ -74,16 +81,19 @@ def exercise(work):
         for key, name in [(b"o", "first.txt"), (b"i", "second.txt")]:
             send(b"\x1b" + key + b":echo 'active-' . expand('%:t')\r")
             wait(lambda: "active-" + name in tm("capture-pane", "-p"), "Alt buffer navigation")
-        tm("send-keys", ":vsplit", "Enter", ":wincmd h", "Enter")
+        # A tmux resize can erase a transient :echo message before capture-pane.
+        # Wait for Vim to finish its split before resizing the containing pane.
+        tm("send-keys", ":vsplit", "Enter", ":wincmd h", "Enter",
+           ":call writefile([string(winnr('$'))], '.split-ready')", "Enter")
+        ready = project / ".split-ready"
+        wait(lambda: ready.exists() and ready.read_text().strip() == "2", "Vim split")
         send(b"\x01|")
         wait(lambda: current("#{window_panes}") == "2", "horizontal split")
         assert current("#{pane_current_path}") == str(project)
         tm("select-pane", "-t", pane)
-        tm("send-keys", ":echo 'ready' . winnr('$')", "Enter")
-        wait(lambda: "ready2" in tm("capture-pane", "-p"), "Vim split")
-        send(b"\x0c")
-        tm("send-keys", "-t", pane, ":echo 'focus' . winnr()", "Enter")
-        wait(lambda: "focus2" in tm("capture-pane", "-pt", pane), "Vim navigation")
+        send(b"\x0c:call writefile([string(winnr())], '.focus')\r")
+        focus = project / ".focus"
+        wait(lambda: focus.exists() and focus.read_text().strip() == "2", "Vim navigation")
         assert current("#{pane_id}") == pane
         for key, index in [(b"h", "1"), (b"l", "2")]:
             send(b"\x1b" + key + b":echo 'split-' . winnr()\r")

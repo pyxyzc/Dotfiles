@@ -15,5 +15,7 @@ case "${0##*/}" in
     tmux)
         export DOTFILES_TMUX_OFFLINE=1
         if [ ! -x "${SHELL:-}" ]; then export SHELL="$bin/bash"; fi
-        exec "$data/tmux" "$@" ;;
+        # SSH and minimal images often set LC_ALL=C or omit the locale.
+        # Tell tmux the terminal accepts UTF-8 without changing child locales.
+        exec "$data/tmux" -u "$@" ;;
 esac
