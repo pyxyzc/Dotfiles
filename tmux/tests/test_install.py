@@ -27,11 +27,15 @@ class TmuxInstallerTests(InstallerCase):
         self.assertIn("--config-only", result.stdout)
 
     def test_config_only_copies_and_backs_up(self):
+        helper = self.target / ".tmux-workspace.sh"
+        helper.write_text("old helper\n", encoding="utf-8")
         (self.target / ".tmux.conf").write_text("old config\n", encoding="utf-8")
         self.run_script("tmux/tmux-install.sh", "--config-only", "--target-dir", str(self.target))
         installed = (self.target / ".tmux.conf").read_text(encoding="utf-8")
         self.assertEqual(installed, (ROOT / "tmux" / ".tmux.conf").read_text(encoding="utf-8"))
         self.assertEqual(len(list(self.target.glob(".tmux.conf.bak.*"))), 1)
+        self.assertEqual(helper.read_bytes(), (ROOT / "tmux" / "workspace.sh").read_bytes())
+        self.assertEqual(next(self.target.glob(".tmux-workspace.sh.bak.*")).read_text(), "old helper\n")
         self.assertFalse((self.target / ".bashrc").exists())
         self.assertFalse((self.target / ".tmux").exists())
 
@@ -42,6 +46,7 @@ class TmuxInstallerTests(InstallerCase):
         )
         self.assertIn("已是最新", second.stdout)
         self.assertEqual(list(self.target.glob(".tmux.conf.bak.*")), [])
+        self.assertEqual(list(self.target.glob(".tmux-workspace.sh.bak.*")), [])
 
     def test_package_manager_lang_and_tpm(self):
         (self.target / ".bashrc").write_text("export FOO=1\n", encoding="utf-8")

@@ -66,5 +66,7 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Linux tools · $GITHUB_REF_NAME" \
-            --notes '新容器只需下载对应架构的 dotfiles-linux-*.sh，运行 `sh dotfiles-linux-x86_64.sh` 或 `sh dotfiles-linux-arm64.sh`。离线安装 Vim、tmux、Bash 和命令行工具，同步用户 Vim、tmux 配置与插件，并更新 ~/.bashrc 和 ~/.profile 中的 PATH。已有仓库可运行 `bash install.sh --full`。tools-linux 压缩包供仓库安装器使用，源码附件仅供重新构建。' \
+            --notes '新容器只需下载对应架构的单文件包，运行 `sh dotfiles-linux-x86_64.sh` 或 `sh dotfiles-linux-arm64.sh`。离线安装 Vim、tmux、Bash 和命令行工具，同步 Vim、tmux 配置与插件，并更新 ~/.bashrc 和 ~/.profile 中的 PATH。已有仓库可运行 `bash install.sh --full`。tools-linux 压缩包供仓库安装器使用，源码附件仅供重新构建。
+
+          tmux 支持 `Alt+p` 选择项目、`Alt+t` 打开浮动终端、`Ctrl+h/j/k/l` 在 Vim 和 tmux 间导航、`Ctrl+a` 后按 `/` 搜索输出。每 15 分钟及断开时自动保存布局，按 `Ctrl+a` 再按 `Ctrl+r` 手动恢复。升级后按 `Ctrl+a` 再按 `r` 重新加载配置，并重启 Vim。[使用说明](https://github.com/pyxyzc/Dotfiles/blob/master/tmux/README.md)' \
             SHA256SUMS "${files[@]}"

@@ -14,7 +14,7 @@ sha256sum "$asset" > "$work/SHA256SUMS"
 tar --sort=name --owner=0 --group=0 --mtime=@0 --exclude=__pycache__ --exclude='*/tests' \
     -cf "$work/payload" "$asset" -C "$work" SHA256SUMS \
     -C "$here/.." LICENSE install.sh tools/common.sh tools/versions.conf tools/install.sh \
-    vim tmux/tmux-install.sh tmux/.tmux.conf
+    vim tmux/tmux-install.sh tmux/.tmux.conf tmux/workspace.sh
 digest=$(sha256sum < "$work/payload")
 bytes=$(wc -c < "$work/payload")
 sed -e "s/@ARCH@/$arch/g" -e "s/@DIGEST@/${digest%% *}/g" -e "s/@BYTES@/$bytes/g" \

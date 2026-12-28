@@ -324,9 +324,30 @@ nnoremap <silent> <leader>ah :-tabmove<CR>
 nnoremap <silent> <leader>al :+tabmove<CR>
 nnoremap <silent> <leader>ao :confirm tabonly<CR>
 
+" 先切 Vim 分屏。仅到达边界时调用 tmux，明确指定发起操作的窗格。
+function! VimLiteFocusWindow(direction, count) abort
+  let targets = {'h': ['L', 'left'], 'j': ['D', 'bottom'],
+        \ 'k': ['U', 'top'], 'l': ['R', 'right']}
+  if !has_key(targets, a:direction)
+    return
+  endif
+  let origin = win_getid()
+  execute a:count . 'wincmd ' . a:direction
+  if origin != win_getid() || empty($TMUX) || $TMUX_PANE !~# '^%\d\+$'
+        \ || !executable('tmux') || !get(g:, 'vimrc_lite_tmux_navigation', 1)
+    return
+  endif
+  let [flag, edge] = targets[a:direction]
+  let target = ' -t ' . $TMUX_PANE
+  let condition = '#{==:#{pane_at_' . edge . '},0}'
+  call system('tmux if-shell -F' . target . ' ' . shellescape(condition)
+        \ . ' ' . shellescape('select-pane' . target . ' -' . flag))
+endfunction
+
 " 窗口跳转映射不递归展开，不会触发 buffers.vim 的 Ctrl-w 关闭操作。
 for s:direction in ['h', 'j', 'k', 'l']
-  execute 'nnoremap <silent> <C-' . s:direction . '> <C-w>' . s:direction
+  execute 'nnoremap <silent> <C-' . s:direction . '> :<C-u>call VimLiteFocusWindow('
+        \ . string(s:direction) . ', v:count1)<CR>'
   execute 'nnoremap <silent> <A-' . s:direction . '> <C-w>' . s:direction
 endfor
 nnoremap <silent> <C-Up> :resize -2<CR>

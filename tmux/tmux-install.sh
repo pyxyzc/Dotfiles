@@ -30,6 +30,7 @@ while (( $# )); do
 done
 
 [[ -f "$script_dir/.tmux.conf" ]] || die '缺少 .tmux.conf'
+[[ -f "$script_dir/workspace.sh" ]] || die '缺少 workspace.sh'
 [[ ! -e "$install_target" || -d "$install_target" ]] || die "不是目录：$install_target"
 mkdir -p -- "$install_target"
 install_target="$(cd -- "$install_target" && pwd)"
@@ -65,15 +66,16 @@ if (( ! config_only )); then
     fi
 fi
 
-destination="$install_target/.tmux.conf"
-[[ ! -d "$destination" ]] || die "目标配置被目录占用：$destination"
-if [[ -f "$destination" && ! -L "$destination" ]] \
-    && cmp -s -- "$script_dir/.tmux.conf" "$destination"; then
-    printf '已是最新：%s\n' "$destination"
-else
+sync_config() {
+    local source=$1 destination=$2 backup
+    [[ ! -d "$destination" ]] || die "目标配置被目录占用：$destination"
+    if [[ -f "$destination" && ! -L "$destination" ]] && cmp -s -- "$source" "$destination"; then
+        printf '已是最新：%s\n' "$destination"
+        return
+    fi
     staged="$(mktemp "${destination}.tmp.XXXXXX")"
     trap 'rm -f -- "$staged"' EXIT
-    cp -- "$script_dir/.tmux.conf" "$staged"
+    cp -- "$source" "$staged"
     chmod 644 "$staged"
     if [[ -e "$destination" || -L "$destination" ]]; then
         backup="$(mktemp "${destination}.bak.XXXXXX")"
@@ -81,7 +83,10 @@ else
     fi
     mv -T -- "$staged" "$destination"
     printf '已安装：%s\n' "$destination"
-fi
+    trap - EXIT
+}
+sync_config "$script_dir/workspace.sh" "$install_target/.tmux-workspace.sh"
+sync_config "$script_dir/.tmux.conf" "$install_target/.tmux.conf"
 
 if (( ! config_only )); then
     bashrc="$install_target/.bashrc"

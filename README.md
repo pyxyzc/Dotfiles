@@ -28,6 +28,14 @@ x86_64 另含 delta。完整安装会同步 Vim 和 tmux 配置、补齐 tmux �
 `~/.bashrc` 和 `~/.profile` 中的 PATH。当前终端可执行 `export PATH="$HOME/.local/bin:$PATH"`。
 只装程序可运行 `bash install.sh`。[工具包说明](tools/README.md) 包含离线和共享目录用法。
 
+#### 用 tmux 开始一个项目
+
+安装后运行 `~/.local/bin/tmux new -s dev`，按 `Alt+p` 输入项目名。首次选择项目目录
+会创建一个会话，按 `Alt+1`、`Alt+2`、`Alt+3` 分别切到 Code（Vim）、Build 和 Debug。
+再次按 `Alt+p` 可以切回标有 `[open]` 的会话，原来的编译和调试进程会继续运行。
+[tmux 使用说明](tmux/README.md) 介绍了自定义项目目录、浮动终端、Vim 跨窗格导航、
+从编译输出跳转到源码以及容器重建后的布局恢复。
+
 #### 单独安装配置或 LazyGit
 
 以目标用户身份运行对应脚本，不要用 `sudo` 执行整个脚本（只有系统软件安装会按需

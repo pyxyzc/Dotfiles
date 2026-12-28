@@ -19,6 +19,7 @@ fi
 export PATH="$bin:$PATH"
 test -s "$HOME/.vimrc"
 test -s "$HOME/.tmux.conf"
+test -s "$HOME/.tmux-workspace.sh"
 test -x "$HOME/.tmux/plugins/tpm/tpm"
 test "$(command -v bash)" = "$bin/bash"
 test "$(command -v vim)" = "$bin/vim"
@@ -32,8 +33,14 @@ unset TMUX
 tmux -S "$work/socket" new-session -ds portable 'sleep 60'
 test "$(tmux -S "$work/socket" show-options -gv prefix)" = C-a
 tmux -S "$work/socket" list-keys -T prefix | grep 'resurrect' >/dev/null
+tmux -S "$work/socket" list-keys -T root M-p | grep 'popup projects' >/dev/null
+tmux -S "$work/socket" list-keys -T prefix / | grep 'popup history' >/dev/null
+test "$(tmux -S "$work/socket" show-options -gv @dotfiles-autosave)" = on
 tmux -S "$work/socket" show-options -gv status-left | grep 'hostname-widget' >/dev/null
 tmux -S "$work/socket" kill-server
+if [[ -f $dist ]] && command -v python3 >/dev/null; then
+    python3 "$root/tools/tests/tmux_integration.py" "$work"
+fi
 mkdir "$work/project" "$work/session"
 cd "$work/project"
 printf 'hello\nmatch here\n' > 'search test.txt'

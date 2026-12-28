@@ -359,7 +359,8 @@ slogan 不会挤掉原本能显示的 buffer 标签。
 | `tn` / `tj` / `tk` / `to` | 新建／上一个／下一个／只留当前标签页 |
 | `<leader>aN` / `an` | 在新标签页打开当前 buffer／新建空标签页 |
 | `<leader>ah` / `al` / `ao` | 标签页左移／右移／只留当前 |
-| `Ctrl-h/j/k/l`、`Alt-h/j/k/l` | 聚焦左／下／上／右侧 Vim 窗口 |
+| `Ctrl-h/j/k/l` | 聚焦左／下／上／右侧 Vim 窗口，抵达边界后可进入相邻 tmux 窗格 |
+| `Alt-h/j/k/l` | 仅切换 Vim 内部窗口 |
 | `Ctrl-Up/Down` | 窗口高度减小／增大 2 行 |
 | `Ctrl-Left/Right` | 窗口宽度减小／增大 2 列 |
 | `<leader>v` / `<leader>e` | 垂直分屏／开关左侧内置文件浏览器 |
@@ -1030,8 +1031,9 @@ fzf 能力检测在同一 Vim 会话中复用，替换 fzf 可执行文件或更
 ## 其他边界
 
 最近文件来自 viminfo，当前会话新开的文件不一定立即进入该列表。
-窗口导航限于 Vim 内部，不跨 tmux 窗格。没有 DAP、Flash、Tree-sitter、
-浮动 shell 或项目替换界面；普通文本替换可用 Vim 自带 `:%s`。
+普通模式下的 `Ctrl-h/j/k/l` 会优先移动到相邻 Vim 窗口，抵达边界后尝试切换
+[tmux 窗格](../tmux/README.md)。可用 `let g:vimrc_lite_tmux_navigation = 0` 关闭跨窗格跳转。
+Vim 内没有 DAP、Flash、Tree-sitter 或项目替换界面。普通文本替换可用 Vim 自带 `:%s`。
 
 ## SSH 剪贴板
 

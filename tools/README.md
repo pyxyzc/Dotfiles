@@ -16,7 +16,9 @@
 该文件包含二进制数据，按原样传输，避免编辑器改写换行。容器需有 `/bin/sh`、
 tar、gzip、sha256sum、tail、mktemp 等常用基础命令和可写、允许执行程序的用户目录。
 安装包自带 Bash、配置和工具，等效于下方的 `--full`。可用
-`~/.local/bin/tmux new -s dev` 直接进入新会话。
+`~/.local/bin/tmux new -s dev` 直接进入新会话，按 `Alt+p` 选择项目。
+[tmux 使用说明](../tmux/README.md) 包含快捷键和持久化设置。
+升级时重新运行新版单文件安装包，已有 tmux 会话中按 `Ctrl+a` 再按 `r`，Vim 保存后重新打开。
 
 ## 在线安装
 
@@ -31,7 +33,7 @@ export PATH="$HOME/.local/bin:$PATH"
 和待安装的程序，再把将要替换的文件备份到目标目录中的 `.tools-backup.*`。
 
 不加参数时只安装程序和配套运行时。`--with-vim` 会备份有差异的 `~/.vimrc`，
-覆盖本仓库管理的 Vim 配置和插件。`--with-tmux` 会备份有差异的 `~/.tmux.conf`
+覆盖本仓库管理的 Vim 配置和插件。`--with-tmux` 会备份有差异的 `~/.tmux.conf` 和 `~/.tmux-workspace.sh`
 并补齐缺少的插件，保留已有的插件目录。`--full` 同时执行两项，并将安装目录
 写入 `~/.bashrc` 和 `~/.profile`。最后一行用于让当前 shell 立即使用新安装的命令。
 
@@ -92,7 +94,10 @@ python3 tests/run.py --suite tools
 bash tools/build.sh
 bash tools/package.sh
 bash tools/tests/smoke.sh
+bash tools/tests/smoke.sh tools/dist/dotfiles-linux-x86_64.sh  # ARM64 改用 arm64
 ```
+
+测试单文件包时，如果构建机有 Python 3，还会通过伪终端操作真实的 tmux 客户端和 Vim。
 
 构建只生成当前架构的包，结果在 `tools/dist/`。可用 `TOOLS_SOURCES=/path/to/files`
 指定已按 `sources.sha256` 命名的上游文件目录，从本地读取并校验构建输入。
